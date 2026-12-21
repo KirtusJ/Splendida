@@ -6,7 +6,7 @@
 
 # Proof assistance for binary programs
 
-[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Register constants](docs/register.md) · [Immutable lookup](docs/packed.md) · [Grouped loops](docs/grouped.md) · [Event locations](docs/events.md) · [Minimum control](docs/states.md) · [Switching implementations](docs/stream.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
+[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Register constants](docs/register.md) · [Immutable lookup](docs/packed.md) · [Grouped loops](docs/grouped.md) · [Cascade composition](docs/cascade.md) · [Event locations](docs/events.md) · [Minimum control](docs/states.md) · [Switching implementations](docs/stream.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
 
 Splendida is a standalone proof assistant for bounded binary program claims. The first profile checks [Emperor x86-64](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64) unsigned predicates. It either constructs a proof under the profile's rules, finds the smallest input that contradicts the requirement, or reports that the source is outside the supported language.
 
@@ -28,6 +28,7 @@ The experimental [two-convention rule](docs/threshold.md) compares complete Wind
 | Does a function agree with a transition table on every count starting at state zero? | [A relation or a separating word](docs/observation.md) |
 | Does the read-only data match the intended policy and calling convention? | [Exact packed code, data and policy](docs/packed.md) |
 | Does grouping consecutive reads preserve the accepted count and trace? | [Checked transfer between two loop schedules](docs/grouped.md) |
+| Can two state machines share a compressed implementation? | [A checked quotient and the same native target](docs/cascade.md) |
 | Which byte triggered the requested event, even across input chunks? | [Checked locations and four-field reports](docs/events.md) |
 | How much state must an exact counter retain even when it can inspect its total and position? | [A lower bound or an exact minimum](docs/states.md) |
 | Does a predicate survive every listed transition? | [Finite closure and explicit state equality](docs/invariant.md) |

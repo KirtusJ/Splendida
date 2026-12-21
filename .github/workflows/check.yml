@@ -44,3 +44,6 @@ jobs:
           groups="$RUNNER_TEMP/core/target/release/splendida-grouped"
           if [[ "$RUNNER_OS" == Windows ]]; then groups="$groups.exe"; fi
           python -IBSO tests/grouped_replay.py "$groups"
+          cascade="$RUNNER_TEMP/core/target/release/splendida-cascade"
+          if [[ "$RUNNER_OS" == Windows ]]; then cascade="$cascade.exe"; fi
+          python -IBSO tests/cascade_replay.py "$cascade" --observe "$observe"
