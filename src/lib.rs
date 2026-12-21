@@ -3,6 +3,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod events;
 pub mod fold;
 pub mod grouped;
 pub mod invariant;
