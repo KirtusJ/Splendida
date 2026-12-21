@@ -1,19 +1,47 @@
 import Lean
 import Splendida.CheckedRun
+import Splendida.Observation
 
 /- Construct a theorem for three inert byte snapshots. The evaluator is
    only an early rejection path. A positive answer needs kernel reduction
    of the exact check on the same literal inputs. -/
 open Lean Splendida
 
-private def kernel (env : Environment) (a : Traverse.Abi) (image table cert : Traverse.Bytes) : Bool :=
+private inductive Mode where
+  | full
+  | equal
+  | different
+
+private def Mode.limit : Mode → Nat
+  | .full => 22
+  | .equal => 40
+  | .different => 37
+
+private def Mode.tag : Mode → UInt8
+  | .full => 0x52       -- SR01
+  | .equal => 0x51      -- SQ01
+  | .different => 0x58  -- SX01
+
+private def Mode.accepts : Mode → Traverse.Abi → Traverse.Bytes →
+    Traverse.Bytes → Traverse.Bytes → Bool
+  | .full => Representation.check
+  | .equal => Observation.check .equal
+  | .different => Observation.check .different
+
+private def kernel (mode : Mode) (env : Environment) (a : Traverse.Abi) (image table cert : Traverse.Bytes) : Bool :=
   let abi := match a with
     | .windows => mkConst ``Traverse.Abi.windows
     | .sysv => mkConst ``Traverse.Abi.sysv
-  let args := #[abi, toExpr image, toExpr table, toExpr cert]
-  let type := mkAppN (mkConst ``CheckedRun.Claim) args
+  let common := #[abi, toExpr image, toExpr table, toExpr cert]
+  let (claim, sound, args) := match mode with
+    | .full => (``CheckedRun.Claim, ``CheckedRun.sound, common)
+    | .equal => (``Observation.Claim, ``Observation.sound,
+        #[mkConst ``Observation.Verdict.equal] ++ common)
+    | .different => (``Observation.Claim, ``Observation.sound,
+        #[mkConst ``Observation.Verdict.different] ++ common)
+  let type := mkAppN (mkConst claim) args
   let premise := mkApp2 (mkConst ``Eq.refl [.succ .zero]) (mkConst ``Bool) (mkConst ``Bool.true)
-  let value := mkApp (mkAppN (mkConst ``CheckedRun.sound) args) premise
+  let value := mkApp (mkAppN (mkConst sound) args) premise
   let decl := Declaration.thmDecl {
     name := `Splendida.CheckedFold
     levelParams := []
@@ -38,7 +66,12 @@ private def snapshot (path : System.FilePath) (limit : Nat) : IO ByteArray := do
   receive file.read limit
 
 def main (args : List String) : IO UInt32 := do
-  let [name, tablePath, imagePath] := args | return 3
+  let (mode, rest) ← match args with
+    | [_,_,_] => pure (Mode.full, args)
+    | "counts" :: rest => pure (Mode.equal, rest)
+    | "witness" :: rest => pure (Mode.different, rest)
+    | _ => return 3
+  let [name, tablePath, imagePath] := rest | return 3
   let abi ← match name with
     | "sysv" => pure Traverse.Abi.sysv
     | "windows" => pure Traverse.Abi.windows
@@ -49,22 +82,23 @@ def main (args : List String) : IO UInt32 := do
     if (← input.isTty) || (← output.isTty) then return (3 : UInt32)
     let table ← snapshot tablePath 1024
     let image ← snapshot imagePath 154
-    let cert ← receive input.read 22
+    let cert ← receive input.read mode.limit
     -- This replay driver limits proof size and recursion depth. The Rust
     -- checker and the formal statement have a larger, distinct domain.
-    if table.size > 1024 || image.size > 154 || cert.size > 22 ||
+    if table.size > 1024 || image.size > 154 || cert.size > mode.limit ||
         table.size < 5 || table[4]! ≥ 16 then return (2 : UInt32)
     let i := image.data.toList
     let t := table.data.toList
     let c := cert.data.toList
-    if !Representation.check abi i t c then return (1 : UInt32)
+    if !mode.accepts abi i t c then return (1 : UInt32)
     initSearchPath (← findSysroot)
-    let env ← importModules #[{module := `Splendida.CheckedRun}] {} 0
-    if !kernel env abi i t c then return (1 : UInt32)
+    let env ← importModules #[{module := `Splendida.CheckedRun},
+      {module := `Splendida.Observation}] {} 0
+    if !kernel mode env abi i t c then return (1 : UInt32)
     let tag : UInt8 := if abi = .sysv then 1 else 2
-    let header := ByteArray.mk #[0x53,0x52,0x30,0x31,tag,image.size.toUInt8,
+    let header := ByteArray.mk #[0x53,mode.tag,0x30,0x31,tag,image.size.toUInt8,
       table.size.toUInt8,(table.size/256).toUInt8,cert.size.toUInt8]
     output.write (header ++ image ++ table ++ cert)
     output.flush
-    return (0 : UInt32)
+    return (match mode with | .different => 4 | _ => 0 : UInt32)
   catch _ => return (3 : UInt32)

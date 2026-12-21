@@ -25,9 +25,13 @@ jobs:
       - name: Check the standalone process against independent fixtures
         shell: bash
         run: |
+          set -euo pipefail
           exe="$RUNNER_TEMP/core/target/release/splendida"
           if [[ "$RUNNER_OS" == Windows ]]; then exe="$exe.exe"; fi
           python -IBSO tests/fixture.py --exe "$exe"
           fold="$RUNNER_TEMP/core/target/release/splendida-fold"
           if [[ "$RUNNER_OS" == Windows ]]; then fold="$fold.exe"; fi
           python -IBSO tests/fold_cli.py "$fold"
+          observe="$RUNNER_TEMP/core/target/release/splendida-observe"
+          if [[ "$RUNNER_OS" == Windows ]]; then observe="$observe.exe"; fi
+          python -IBSO tests/observe_cli.py "$observe"

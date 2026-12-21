@@ -1,0 +1,68 @@
+use splendida::fold::{Abi, MAX_IMAGE, MAX_TABLE};
+use std::{
+    env,
+    fs::File,
+    io::{self, IsTerminal, Read, Write},
+    path::Path,
+};
+
+fn snapshot(path: &Path, max: usize) -> io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    let file = File::open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
+    }
+    file.take((max + 1) as u64).read_to_end(&mut out)?;
+    Ok(out)
+}
+
+pub struct Request {
+    pub abi: Abi,
+    pub image: Vec<u8>,
+    pub table: Vec<u8>,
+    pub generate: bool,
+}
+
+/// Read the two receiver inputs once. Programs supplied here remain data.
+pub fn request(verb: &str) -> io::Result<Request> {
+    let mut args = env::args_os().skip(1);
+    let generate = match args.next().as_deref().and_then(|s| s.to_str()) {
+        Some(v) if v == verb => true,
+        Some("check") => false,
+        _ => return Err(io::ErrorKind::InvalidInput.into()),
+    };
+    let abi = match args.next().as_deref().and_then(|s| s.to_str()) {
+        Some("sysv") => Abi::SystemV,
+        Some("windows") => Abi::Windows,
+        _ => return Err(io::ErrorKind::InvalidInput.into()),
+    };
+    let (Some(table), Some(image), None) = (args.next(), args.next(), args.next()) else {
+        return Err(io::ErrorKind::InvalidInput.into());
+    };
+    if (generate && io::stdout().is_terminal()) || (!generate && io::stdin().is_terminal()) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let table = snapshot(Path::new(&table), MAX_TABLE)?;
+    let image = snapshot(Path::new(&image), MAX_IMAGE)?;
+    Ok(Request {
+        abi,
+        image,
+        table,
+        generate,
+    })
+}
+
+pub fn evidence(max: usize) -> io::Result<Vec<u8>> {
+    let mut input = Vec::with_capacity(max + 1);
+    io::stdin()
+        .lock()
+        .take((max + 1) as u64)
+        .read_to_end(&mut input)?;
+    Ok(input)
+}
+
+pub fn send(data: &[u8]) -> io::Result<()> {
+    let mut out = io::stdout().lock();
+    out.write_all(data)?;
+    out.flush()
+}

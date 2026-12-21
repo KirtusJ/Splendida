@@ -5,10 +5,12 @@
 Use Lean 4.19.0 with its standard library. No additional Lean packages are needed. Rebuild the trusted source in a clean checkout. Run the following commands in this directory with binary-safe redirection.
 
 ```sh
-lake build Splendida.CheckedRun Splendida.LinePairs
+lake build Splendida.CheckedRun Splendida.LinePairs Splendida.Observation
+lake env lean -s 64000 Splendida/Blocks.lean
 d=../../examples/fold
 lake env lean -s 64000 --run FoldReplay.lean sysv "$d/crlf.ft01" "$d/pair-sysv.bin" < "$d/pair-sysv.sf01" > result.bin
 python3 -IBSO ../../tests/fold_kernel.py
+python3 -IBSO ../../tests/observation_replay.py
 ```
 
 The [test](../../tests/fold_kernel.py) verifies every returned byte, all four positive examples, two lost-carry controls and adverse ABI, witness, size and policy cases. It also checks the named application's literal table against the file. This is an optional route. [The Rust proof assistant](../../docs/fold.md) runs independently.
@@ -35,7 +37,26 @@ The [driver](FoldReplay.lean) takes `sysv` or `windows`, a table path and an ima
 
 After status 0, compare the binary reply with the intended inputs. The frame is ASCII `SR01`, the ABI byte (1 System V or 2 Windows), one image-length byte, a little-endian two-byte table length, one witness-length byte, then the exact image, table and witness in that order. An echo can be imitated. The reply carries no proof on its own. Treat every other outcome, including timeout or truncation, as no proof obtained.
 
-The driver accepts up to 154 program bytes, 1,024 table bytes, 16 states and 22 witness bytes. It sets a declaration checking budget. These are upper limits, not a guarantee that all smaller problems fit. Use a supervising process with resource limits for untrusted work. The formal statement is independent of these driver limits. The Rust checker supports up to 256 states.
+In SF01 mode the driver accepts up to 154 program bytes, 1,024 table bytes, 16 states and 22 witness bytes. It sets a declaration checking budget. These are upper limits, not a guarantee that all smaller problems fit. Use a supervising process with resource limits for untrusted work. The formal statement is independent of these driver limits. The Rust checker supports up to 256 states.
+
+## Count-only comparison and concrete disproof
+
+Two explicit modes of the same driver request different statements. They never fall back to the representation rule. Build all the modules above. The [separate exercise](../../tests/observation_replay.py) checks the exact replies, including a positive SF01 control, rejections of evidence with the wrong meaning and the smaller replay envelope.
+
+```sh
+o=../../examples/observation
+lake env lean -s 64000 --run FoldReplay.lean counts windows "$o/zeros.ft01" "$o/zeros.bin" < "$o/zeros.sc01" > counts.bin
+```
+
+| Argument before ABI | Evidence | Claim about the modeled traversal | Required status and receipt |
+| --- | --- | --- | --- |
+| omitted | SF01 | All receiver states have a distinct implementation | 0 and SR01 |
+| `counts` | SC01 | Equal counts on all byte lists starting at zero, private state | 0 and SQ01 |
+| `witness` | SD01 | Different counts on this word and equal counts on every proper prefix | 4 and SX01 |
+
+The headers have the same field layout with different tags. Compare the complete reply with the requested snapshot and check status. Code 1 means no proof obtained, 2 a driver limit or framing problem and 3 usage or an I/O failure. Exceptional termination always fails the test. The latter two modes allow 40 or 37 evidence bytes respectively. The other input bounds are unchanged.
+
+[Observation](Splendida/Observation.lean) checks the parsed SC01 relation on every related pair and every input byte. [Relation](Splendida/Relation.lean) gives its preservation theorem. This is a different evaluation strategy from the canonical class anchors in standalone Rust. For SD01, [Difference](Splendida/Difference.lean) uses induction on the concrete word. The theorem covers its proper prefixes. It makes no claim that another word could not be shorter. Both statements use the decoded step and the abstract input list. They do not assert that the final states can be exchanged, or repeat the SF01 driver's modeled memory-trace conclusion. See [the format and examples](../../docs/observation.md).
 
 ## Trust boundary
 

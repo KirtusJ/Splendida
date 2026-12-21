@@ -28,3 +28,50 @@ The comparison adapts the list-merging idea of [Hopcroft and Karp, TR 71-114](ht
 ## Acceptance plan
 
 Before claiming usefulness, require examples where SF01 fails but SC01 holds, a well-typed wrong scanner with a checked SD01 witness, malformed and altered certificates, the largest positive relation, long delayed mismatch and comparisons to direct exploration of reachable pairs. Check separately whether an optional Lean path covers the literal inputs. No new acceptance rule may replace SF01 at an existing call site. No certification of third-party machine code or processor behavior is intended.
+
+## Running the standalone comparison
+
+Build in the repository root. The program never executes either function. The example paths refer to [these inert fixtures](../examples/observation). Use a byte-preserving shell and distinct regular files. Do not replace an existing receipt until a command's outcome and output have been checked.
+
+```sh
+cargo build --offline --release --locked
+tool=target/release/splendida-observe
+o=examples/observation
+"$tool" compare windows "$o/zeros.ft01" "$o/zeros.bin" > target/zero.result &&
+  cmp target/zero.result "$o/zeros.sc01" &&
+  "$tool" check windows "$o/zeros.ft01" "$o/zeros.bin" < target/zero.result
+```
+
+`compare` emits evidence on standard output. `check` reads evidence on standard input, with no binary output. Both use the following statuses. An API user must also inspect the [finding](../src/fold/observe/mod.rs). A successful replay may have proved a **difference**.
+
+| Status | Meaning |
+| --- | --- |
+| 0 | All counts agree, starting at zero |
+| 4 | A particular input disproves count equality |
+| 1 | The proposed relation or distinguishing word failed |
+| 2 | Invalid input format, policy or code |
+| 3 | Usage, I/O or internal search error |
+
+Only statuses 0 and 4 can be conclusive, after verifying the evidence for those same snapshots. In particular a crash, timeout or a missing or partial result is inconclusive. A caller must recognize status 4 deliberately. It is a nonzero status so that a consumer expecting equivalence cannot accept it accidentally.
+
+```sh
+status=0
+"$tool" compare windows "$o/nearby.ft01" "$o/epoch.bin" > target/epoch.result || status=$?
+test "$status" -eq 4 && cmp target/epoch.result "$o/nearby.sd01" || exit 1
+status=0
+"$tool" check windows "$o/nearby.ft01" "$o/epoch.bin" < target/epoch.result || status=$?
+test "$status" -eq 4 || exit 1
+```
+
+## Two limits attained
+
+The program `epoch.bin` increments its state modulo 256, independent of its input. It emits 1 when the **previous** state is 255. The matching 256-state policy `epoch.ft01` has the same transitions. The search lists all 256 states on each side, exactly 1,032 bytes of evidence.
+
+Change the policy successor of state 255 from 0 to 1, keeping every event. The first emission is still at position 256. The new policy's second emission is at position 511 while the program's is at position 512. Thus **every** byte string of length 511 distinguishes them. No shorter string does. This uses the full 511-byte allowance. It illustrates the classical distinguishability bound for Mealy machines on the 512-state disjoint union. See [Schaller and Svozil, *Automaton Logic*, Theorem 3.1.3](https://tph.tuwien.ac.at/~svozil/publ/1996-al-j.pdf#page=21). It is not a new bound.
+
+## Validation and scope
+
+* [Integration tests](../tests/observe.rs) check both extremes, the independent zero-count example, duplicated and dormant states, policy replacement, altered images and all 3,570 single-byte substitutions of the fourteen-byte SC01 example. The latter claim concerns that one relation. Other machines can have several valid certificates.
+* [Process tests](../tests/observe_cli.py) check 32 outcomes. [Optional Lean replay](../proof/lean/Streaming.md) checks the two claim types using a separate definition on exact bytes. It checked the two-state private encoding and a lost-carry counterexample on CR CR LF. The largest cases above exceed the replay driver's resource limits and were tested by standalone Rust only.
+* [Search](../src/fold/observe/search.rs) stores at most 511 predecessor entries and 512 disjoint-set vertices. The [checker](../src/fold/observe/mod.rs) uses bounded arrays without heap allocation. The CLI uses the standard library. Neither part proves a particular stack bound for a compiled binary.
+* The equivalence argument concerns deterministic, total, read-only EF01 scans with initial state zero and mathematical counts. A client processing multiple chunks must retain private state correctly and use a sufficiently wide total. Equal counts supply no bound on timing, leakage, memory safety of a caller, or the validity of arbitrary reset or transfer operations.

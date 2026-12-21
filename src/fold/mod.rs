@@ -4,6 +4,7 @@
 //! no authority. Verification recomputes every step on the exact inputs.
 //! No operating system, native execution or dynamic allocation is required.
 mod native;
+pub mod observe;
 mod search;
 mod table;
 
