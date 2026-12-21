@@ -1,4 +1,10 @@
-# Splendida
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="design/light.png">
+  <img alt="Splendida" src="design/light.png" width="720">
+</picture>
+
+# Proof assistance for binary programs
 
 Splendida is a standalone proof assistant for bounded binary program claims. The first profile checks [Emperor x86-64](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64) unsigned predicates. It either constructs a proof under the profile's rules, finds the smallest input that contradicts the requirement, or reports that the source is outside the supported language.
 
@@ -43,4 +49,4 @@ SP01 assumes the System V AMD64 register convention and a normal return. It cove
 
 The [optional Lean project](proof/lean/README.md) has its own implementation, a proof about that model and a separate path for kernel checking a concrete request. The standalone executable has no formal refinement proof to Lean. No general x86 verifier, hardware certification, sandbox or authorization to execute code is provided.
 
-Kirtus Justus · [MIT license](LICENSE) · [AI acknowledgements](ACKNOWLEDGEMENTS.md)
+Kirtus Justus · [MIT license](LICENSE) · [Scarlett artwork](design/README.md) · [AI acknowledgements](ACKNOWLEDGEMENTS.md)
