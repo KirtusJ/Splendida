@@ -18,7 +18,7 @@ private def report (x : Word) (actual expected : Bool) : ByteArray :=
       (n / 16777216).toUInt8, actual.toUInt8, expected.toUInt8]⟩
 
 def main (args : List String) : IO UInt32 := do
-  if !args.isEmpty then return 2
+  if !args.isEmpty then return 3
   try
     let raw ← receive (← IO.getStdin)
     let out ← IO.getStdout

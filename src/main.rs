@@ -1,7 +1,7 @@
 //! One binary request, bounded to 20 bytes, then EOF. No command language.
 #![forbid(unsafe_code)]
 use splendida::sp01::{review, Failure};
-use std::io::{self, Read, Write};
+use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
 
 fn serve(mut input: impl Read, mut out: impl Write) -> io::Result<u8> {
@@ -37,8 +37,11 @@ fn serve(mut input: impl Read, mut out: impl Write) -> io::Result<u8> {
 }
 
 fn main() -> ExitCode {
-    if std::env::args_os().nth(1).is_some() {
-        return ExitCode::from(2);
+    if std::env::args_os().nth(1).is_some()
+        || io::stdin().is_terminal()
+        || io::stdout().is_terminal()
+    {
+        return ExitCode::from(3);
     }
     ExitCode::from(serve(io::stdin().lock(), io::stdout().lock()).unwrap_or(3))
 }

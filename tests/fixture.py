@@ -58,6 +58,9 @@ def test(executable=None, kernel=False):
     special = b"\x00\x0a\x0d\x1a"
     transport = b"SP01" + special + bytes.fromhex("31 c0 81 ff") + special + bytes.fromhex("0f 96 c0 c3")
     check(transport, 0, transport, "binary pipe")
+    if not kernel:
+        p = subprocess.run([*command, "unexpected"], input=transport, capture_output=True, timeout=10)
+        require((p.returncode, p.stdout) == (3, b""), "unexpected argument is a usage error")
     for data in [b"", b"SP02"+files["borrow"][4:], files["borrow"][:8]+b"\0"*10,
                  transport+b"\0", files["borrow"]+files["borrow"]]:
         check(data, 2, b"", "framing")

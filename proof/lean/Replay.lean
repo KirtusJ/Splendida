@@ -24,7 +24,8 @@ private def replay (env : Environment) (raw : Bytes) : Bool :=
   | .ok _ => true
   | .error _ => false
 
-def main (_ : List String) : IO UInt32 := do
+def main (args : List String) : IO UInt32 := do
+  if !args.isEmpty then return 3
   initSearchPath (← findSysroot)
   let env ← importModules #[{module := `Splendida}] {} 0
   let input ← IO.getStdin
