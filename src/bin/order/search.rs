@@ -173,7 +173,7 @@ fn phase_one(mut t: Vec<Vec<i128>>, n: usize) -> Option<(Vec<i128>, i128)> {
     let mut basis: Vec<_> = (n..n + t.len()).collect();
     let mut den = 1i128;
     let mut left = CELLS;
-    for _ in 0..=PIVOTS {
+    for iteration in 0..=PIVOTS {
         if (0..t.len()).all(|i| basis[i] < n || t[i][n] == 0) {
             let mut weights = vec![0; n];
             for (i, &b) in basis.iter().enumerate() {
@@ -182,6 +182,9 @@ fn phase_one(mut t: Vec<Vec<i128>>, n: usize) -> Option<(Vec<i128>, i128)> {
                 }
             }
             return Some((weights, den));
+        }
+        if iteration == PIVOTS {
+            return None;
         }
         left = left.checked_sub(t.len() * (n + 1))?;
         // Minimize remaining artificial mass, breaking ties by variable index.
@@ -330,6 +333,103 @@ fn produce(tag: &str, stmt: &[u8], pt: &[i128], proof: &str) -> Result<Vec<u8>, 
     Ok(out.into_bytes())
 }
 
+// Recover an exact multivariate square using the leading monomial in
+// lexicographic order. No factorization or floating-point root tests.
+fn square_root(p: &Poly) -> Option<Poly> {
+    let (&lead, &v) = p.last_key_value()?;
+    if lead & 0x1111_1111 != 0 || v < 1 {
+        return None;
+    }
+    let a = v.isqrt();
+    if a * a != v {
+        return None;
+    }
+    let top = lead >> 1;
+    let mut root = Poly::from([(top, a)]);
+    for _ in 0..TERMS {
+        let mut r = p.clone();
+        for (k, c) in product(&root, &root)? {
+            add(&mut r, k, c.checked_neg()?)?
+        }
+        if r.is_empty() {
+            return Some(root);
+        }
+        let (&m, &c) = r.last_key_value()?;
+        if (0..VARIABLES).any(|i| ((m >> (4 * i)) & 15) < ((top >> (4 * i)) & 15)) {
+            return None;
+        }
+        let key = m - top;
+        if key >= *root.first_key_value()?.0 || c % (2 * a) != 0 {
+            return None;
+        }
+        root.insert(key, c / (2 * a));
+    }
+    None
+}
+fn postfix(p: &Poly, names: &[&str]) -> String {
+    let mut out = String::new();
+    for (j, (&key, &c)) in p.iter().enumerate() {
+        if j != 0 {
+            out.push(' ')
+        }
+        let _ = write!(out, "{c}");
+        for (i, x) in names.iter().enumerate() {
+            for _ in 0..((key >> (4 * i)) & 15) {
+                let _ = write!(out, " {x} *");
+            }
+        }
+        if j != 0 {
+            out.push_str(" +")
+        }
+    }
+    out
+}
+// Try a single signed degree-two monomial multiple of a supplied equality.
+// This is a bounded production heuristic, never an extra inference rule.
+fn modulo_square(q: &Statement<'_>, ps: &[Poly]) -> Option<String> {
+    let target = &ps[q.goal()];
+    let names = q.variables();
+    if let Some(root) = square_root(target) {
+        return Some(format!("scale 1\nsquare 1 {}\n", postfix(&root, names)));
+    }
+    let mut multipliers = vec![0];
+    for i in 0..names.len() {
+        multipliers.push(1 << (4 * i));
+        for j in i..names.len() {
+            multipliers.push((1 << (4 * i)) + (1 << (4 * j)))
+        }
+    }
+    for (i, (kind, _)) in q.clauses().take(q.goal()).enumerate() {
+        if kind != Sign::Eq {
+            continue;
+        }
+        for &m in &multipliers {
+            for s in [1, -1] {
+                let u = Poly::from([(m, s)]);
+                let Some(adjustment) = product(&u, &ps[i]) else {
+                    continue;
+                };
+                let mut r = target.clone();
+                if adjustment
+                    .into_iter()
+                    .try_for_each(|(k, c)| add(&mut r, k, c.checked_neg()?))
+                    .is_none()
+                {
+                    continue;
+                }
+                if let Some(root) = square_root(&r) {
+                    return Some(format!(
+                        "scale 1\nideal {i} {}\nsquare 1 {}\n",
+                        postfix(&u, names),
+                        postfix(&root, names)
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
 // Order variables by the number of hypotheses that become decidable,
 // breaking ties by occurrence. Try exact integer boundaries of affine
 // slices before a small fallback grid. This only suggests points. Every
@@ -339,6 +439,7 @@ struct Plan<'a> {
     kind: Vec<Sign>,
     order: Vec<usize>,
     ready: Vec<Vec<usize>>,
+    wide: bool,
 }
 fn support(p: &Poly) -> u32 {
     p.keys().fold(0, |m, k| m | *k)
@@ -399,7 +500,19 @@ impl<'a> Plan<'a> {
             kind,
             order,
             ready,
+            wide: false,
         }
+    }
+    fn find(&mut self, q: &Statement<'_>, point: &mut [i128], negative: bool) -> bool {
+        for wide in [false, true] {
+            self.wide = wide;
+            let mut steps = POINTS;
+            point.fill(0);
+            if self.visit(q, point, 0, &mut steps, negative) {
+                return true;
+            }
+        }
+        false
     }
     fn visit(
         &self,
@@ -429,6 +542,16 @@ impl<'a> Plan<'a> {
             }
         }
         values.extend([2, -2, 3, -3, 4, -4]);
+        // With one variable left, its affine roots will be tested directly.
+        // Widen the penultimate coordinate to catch sparse integer sections.
+        if self.wide
+            && d + 2 == x.len()
+            && self.ready[d + 1].iter().any(|&j| self.kind[j] == Sign::Eq)
+        {
+            for m in 5..=128 {
+                values.extend([m, -m]);
+            }
+        }
         'next: for (j, &t) in values.iter().enumerate() {
             if values[..j].contains(&t) {
                 continue;
@@ -463,7 +586,7 @@ pub fn propose(ws: &mut Workspace<TERMS>, stmt: &[u8]) -> Result<Option<Vec<u8>>
     let q = ws.read(stmt)?;
     let goal = q.clauses().last().ok_or(Error::Syntax)?.0;
     let polys: Vec<Poly> = (0..=q.goal()).map(|i| ws.terms(i).collect()).collect();
-    let plan = Plan::new(&q, &polys);
+    let mut plan = Plan::new(&q, &polys);
     let mut point = [0i128; VARIABLES];
     let point = &mut point[..q.variables().len()];
     match q.point(point) {
@@ -471,9 +594,13 @@ pub fn propose(ws: &mut Workspace<TERMS>, stmt: &[u8]) -> Result<Option<Vec<u8>>
         Ok(_) | Err(Error::Limit(_)) => {}
         Err(e) => return Err(e),
     }
-    let mut steps = POINTS;
-    if plan.visit(&q, point, 0, &mut steps, false) {
+    if plan.find(&q, point, false) {
         let target = &polys[q.goal()];
+        if goal == Sign::Ge && !target.is_empty() {
+            if let Some(lines) = modulo_square(&q, &polys) {
+                return produce("SPE1", stmt, point, &lines).map(Some);
+            }
+        }
         let proof = if target.is_empty() && goal != Sign::Gt {
             Some("scale 1\n".to_string())
         } else {
@@ -500,8 +627,7 @@ pub fn propose(ws: &mut Workspace<TERMS>, stmt: &[u8]) -> Result<Option<Vec<u8>>
             return produce("SPE1", stmt, point, &proof).map(Some);
         }
     }
-    let mut steps = POINTS;
-    if plan.visit(&q, point, 0, &mut steps, true) {
+    if plan.find(&q, point, true) {
         return produce("SPX1", stmt, point, "").map(Some);
     }
     Ok(None)

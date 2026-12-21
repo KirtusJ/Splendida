@@ -33,6 +33,7 @@ pub enum Error {
     Identity,
     Strictness,
     Counterexample,
+    Disagreement,
     Limit(Limit),
 }
 use Error::{Limit as Exhausted, Syntax};
@@ -77,6 +78,26 @@ pub struct Report {
     pub summands: usize,
     pub products: usize,
     pub strict: bool,
+}
+
+/// A verdict borrows the exact receiver statement and evidence. Only
+/// `check` constructs a receipt. Detached reports are for display only.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub struct Receipt<'a> {
+    statement: &'a [u8],
+    evidence: &'a [u8],
+    report: Report,
+}
+impl<'a> Receipt<'a> {
+    pub fn statement(&self) -> &'a [u8] {
+        self.statement
+    }
+    pub fn evidence(&self) -> &'a [u8] {
+        self.evidence
+    }
+    pub fn report(&self) -> Report {
+        self.report
+    }
 }
 
 // Little-endian nibbles encode powers of variables in declaration order.
@@ -503,7 +524,16 @@ impl<const N: usize> Workspace<N> {
     }
     /// Check a proof or a concrete counterexample for exactly the supplied statement.
     /// Any failure, including an exceeded resource budget, carries no logical verdict.
-    pub fn check(&mut self, statement: &[u8], evidence: &[u8]) -> Checked<Report> {
+    pub fn check<'a>(&mut self, statement: &'a [u8], evidence: &'a [u8]) -> Checked<Receipt<'a>> {
+        let report = self.assess(statement, evidence)?;
+        Ok(Receipt {
+            statement,
+            evidence,
+            report,
+        })
+    }
+
+    fn assess(&mut self, statement: &[u8], evidence: &[u8]) -> Checked<Report> {
         if evidence.len() > EVIDENCE_BYTES {
             return Err(Exhausted(Limit::Evidence));
         }
@@ -579,7 +609,7 @@ impl<const N: usize> Workspace<N> {
         }
         // Deliberate cross-check against the independent source-order evaluator.
         if !yes {
-            return Err(Error::Point);
+            return Err(Error::Disagreement);
         }
         Ok(report)
     }

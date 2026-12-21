@@ -4,11 +4,16 @@
   <img alt="Splendida" src="design/light.png" width="720">
 </picture>
 
-# Proof assistance for binary programs
+# Standalone proof assistance
 
 [Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Register constants](docs/register.md) · [Immutable lookup](docs/packed.md) · [Grouped loops](docs/grouped.md) · [Cascade composition](docs/cascade.md) · [Event locations](docs/events.md) · [Minimum control](docs/states.md) · [Switching implementations](docs/stream.md) · [Exact state handoff](docs/handoff.md) · [Indexed replay](docs/indexed.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
 
-Splendida is a standalone proof assistant for bounded binary program claims. The first profile checks [Emperor x86-64](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64) unsigned predicates. It either constructs a proof under the profile's rules, finds the smallest input that contradicts the requirement, or reports that the source is outside the supported language.
+Splendida checks specific mathematical and machine-program claims against requirements chosen by the receiver. It works offline without Lean. A claim can have sound supplied evidence even when search cannot discover it.
+
+- [Exact arithmetic](docs/order.md) covers bounded polynomial reasoning over integers and reals, with checked counterexamples and parallel batch replay. [Research examples](examples/order/README.md) include both successful searches and unresolved cases.
+- [Event indexing](docs/scatter.md) checks a bounded write schedule against a previously verified byte counter. A separate rule determines when workers can recover the correct state from one preceding byte.
+
+The first binary profile checks [Emperor x86-64](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64) unsigned predicates. It either constructs a proof under the profile's rules, finds the smallest input that contradicts the requirement, or reports that the source is outside the supported language.
 
 [Binary interface](docs/interface.md) · [Proof method](docs/method.md) · [Optional Lean replay](proof/lean/README.md) · [Evidence and limits](review/results.md)
 
@@ -22,6 +27,8 @@ The experimental [two-convention rule](docs/threshold.md) compares complete Wind
 
 | Question | Evidence to request |
 |---|---|
+| Can a polynomial inequality be derived from these premises? | [A positive combination, a checked point or a refusal](docs/order.md) |
+| Can separate workers recover one exact list of event indices? | [A state-at-cut criterion and a trace decomposition](docs/scatter.md) |
 | Does a one-argument function return the intended Boolean? | [A bound and the original System V bytes](docs/interface.md), or [a register selected by the caller](docs/threshold.md) |
 | Why was the claim refused? | [Literal kernel replay of a grammar exclusion, different convention or least disagreement](proof/lean/Threshold.md) |
 | Will a streaming function preserve the specified state at every split? | [A state representation and an exact transition table](docs/fold.md) |
@@ -39,7 +46,7 @@ For example, two programs may always report the same count but use incompatible 
 
 ## Build once
 
-The Rust library uses `no_std`, has no external dependencies and allocates no heap for proof search. The command-line interface uses the Rust standard library for binary I/O. Both build without Lean, Python, a network connection or a package download on a system with Rust and its linker installed.
+The Rust checking library uses `no_std`, requires no external packages and does not allocate on the heap. Hosted tools use the standard library for I/O, arithmetic search, scheduling and reports. Lean is an optional route for selected mathematical models.
 
 ```sh
 cargo build --offline --locked --release

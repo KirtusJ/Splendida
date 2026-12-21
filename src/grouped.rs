@@ -93,7 +93,7 @@ fn read_loop(abi: Abi, k: u8, image: &[u8], fence: bool) -> Option<()> {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Checked<'a> {
+pub struct Checked<'a, const FENCED: bool = false> {
     abi: Abi,
     steps: u8,
     policy: &'a [u8],
@@ -101,7 +101,15 @@ pub struct Checked<'a> {
     data: &'a [u8],
 }
 
-impl<'a> Checked<'a> {
+/// A distinct receipt for the load-fenced code shape.
+/// ```compile_fail,E0308
+/// use splendida::grouped::{Checked,Fenced};
+/// fn gated(_:Fenced<'_>) {}
+/// fn misuse(x:Checked<'_>){gated(x)}
+/// ```
+pub type Fenced<'a> = Checked<'a, true>;
+
+impl<'a, const FENCED: bool> Checked<'a, FENCED> {
     pub fn abi(&self) -> Abi {
         self.abi
     }
@@ -144,10 +152,10 @@ pub fn transfer<'a>(
 
 /// Check both barrier targets afresh. Only table facts cross from a prior claim.
 pub fn transfer_fenced<'a>(
-    prior: packed::Checked<'a>,
+    prior: packed::Fenced<'a>,
     k: u8,
     image: &'a [u8],
-) -> Result<Checked<'a>, Error> {
+) -> Result<Fenced<'a>, Error> {
     if prior.layout() != Layout::P64 {
         return Err(Error::Layout);
     }
@@ -169,7 +177,7 @@ pub fn check_fenced<'a>(
     policy: &'a [u8],
     image: &'a [u8],
     data: &'a [u8],
-) -> Result<Checked<'a>, Error> {
+) -> Result<Fenced<'a>, Error> {
     read_loop(abi, k, image, true).ok_or(Error::Code)?;
     packed::agrees(Layout::P64, policy, data)?;
     Ok(Checked {

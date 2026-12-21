@@ -1,0 +1,6 @@
+SPO1 R a b k x y
+gt a
+gt b
+gt k
+eq k a b + * a b * -
+goal ge a b + a x y - x y - * * b y y * * + k x x * * - *

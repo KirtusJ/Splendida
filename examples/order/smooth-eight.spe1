@@ -1,0 +1,14 @@
+SPE1
+SPO1 R a b c d
+ge a
+gt b a -
+gt c b -
+gt d c -
+ge 8 c b - * b a - -
+ge 8 d c - * c b - -
+ge 255 d -
+goal ge 27 c * 9 b * 21 c * + a - 2 d * - -
+at 0 24 27 28
+scale 1
+term 1 4
+term 2 3

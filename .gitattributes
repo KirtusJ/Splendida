@@ -2,6 +2,8 @@
 *.bin binary
 *.reference binary
 *.sp01 binary
+*.ef01 binary
+*.ew01 binary
 *.sf01 binary
 *.ft01 binary
 *.fc01 binary

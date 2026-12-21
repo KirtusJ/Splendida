@@ -67,7 +67,7 @@ impl Proposal {
 /// Attests the three borrowed byte sequences under a specific dispatch.
 /// There is no public constructor and no link or load operation.
 #[derive(Debug, Clone, Copy)]
-pub struct Checked<'a> {
+pub struct Checked<'a, const FENCED: bool = false> {
     abi: Abi,
     layout: Layout,
     policy: &'a [u8],
@@ -75,7 +75,15 @@ pub struct Checked<'a> {
     data: &'a [u8],
 }
 
-impl<'a> Checked<'a> {
+/// A distinct receipt for the load-fenced code shape.
+/// ```compile_fail,E0308
+/// use splendida::packed::{Checked,Fenced};
+/// fn gated(_:Fenced<'_>) {}
+/// fn misuse(x:Checked<'_>){gated(x)}
+/// ```
+pub type Fenced<'a> = Checked<'a, true>;
+
+impl<'a, const FENCED: bool> Checked<'a, FENCED> {
     pub fn abi(&self) -> Abi {
         self.abi
     }
@@ -245,7 +253,7 @@ pub fn check_fenced<'a>(
     policy: &'a [u8],
     image: &'a [u8],
     data: &'a [u8],
-) -> Result<Checked<'a>, Error> {
+) -> Result<Fenced<'a>, Error> {
     if image.len() > MAX_FENCED || !recognizes(layout, abi, image, true) {
         return Err(Error::Code);
     }

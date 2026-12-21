@@ -4,6 +4,7 @@ use super::{publish, read, status, BAD, REFUTED, UNKNOWN};
 use splendida::order::{Error, Report, Workspace, EVIDENCE_BYTES, STATEMENT_BYTES};
 use std::{ffi::OsStr, thread};
 
+const _: () = assert!(BAD < 4 && UNKNOWN < 4 && REFUTED < 4);
 const MAX_JOBS: usize = 16_384;
 const MAX_WORKERS: usize = 32;
 const BATCH_BYTES: usize = 32 * 1024 * 1024;
@@ -47,7 +48,7 @@ fn parse(mut s: &[u8]) -> Result<Vec<Job<'_>>, &'static str> {
 fn replay(jobs: &[Job<'_>], out: &mut [Slot]) {
     let mut ws = Workspace::<64>::new();
     for (&(s, e), slot) in jobs.iter().zip(out) {
-        *slot = Some(ws.check(s, e));
+        *slot = Some(ws.check(s, e).map(|r| r.report()));
     }
 }
 fn parallel<F>(jobs: &[Job<'_>], workers: usize, process: F) -> Result<Vec<Slot>, &'static str>
@@ -61,16 +62,19 @@ where
     out.try_reserve_exact(jobs.len())
         .map_err(|_| "slot allocation")?;
     out.resize(jobs.len(), None);
-    if workers == 1 || jobs.len() == 1 {
-        process(jobs, &mut out);
-    } else {
+    // Give a single job the same failure boundary as a larger batch.
+    // This is a host stack request, not a proof of maximum stack use.
+    {
         let chunk = jobs.len().div_ceil(workers);
         thread::scope(|scope| {
             let mut handles = Vec::with_capacity(workers);
             let mut state = Ok(());
             let f = &process;
             for (group, slots) in jobs.chunks(chunk).zip(out.chunks_mut(chunk)) {
-                match thread::Builder::new().spawn_scoped(scope, move || f(group, slots)) {
+                match thread::Builder::new()
+                    .stack_size(1024 * 1024)
+                    .spawn_scoped(scope, move || f(group, slots))
+                {
                     Ok(h) => handles.push(h),
                     Err(_) => {
                         state = Err("worker unavailable");
@@ -138,10 +142,55 @@ mod tests {
         }
         assert!(parallel(&jobs, 3, |_, _| {}).is_err());
     }
+
+    #[test]
+    fn fresh_and_reused_workspaces_agree() {
+        let mut files = Vec::new();
+        for f in std::fs::read_dir("examples/order").unwrap() {
+            let path = f.unwrap().path();
+            if path.extension() != Some(OsStr::new("spo1")) {
+                continue;
+            }
+            let p = path.with_extension("spe1");
+            let e = if p.is_file() {
+                p
+            } else {
+                path.with_extension("spx1")
+            };
+            files.push((std::fs::read(path).unwrap(), std::fs::read(e).unwrap()));
+        }
+        files.sort();
+        let mut jobs: Vec<Job<'_>> = vec![];
+        for (s, e) in &files {
+            for n in 0..e.len() {
+                jobs.push((s, &e[..n]));
+                jobs.push((s, e));
+            }
+            jobs.push((Q, LIMIT));
+        }
+        assert!(jobs.len() > 5000);
+        let fresh = parallel(&jobs, 3, |inbox, slots| {
+            for (&(s, e), slot) in inbox.iter().zip(slots) {
+                *slot = Some(Workspace::<64>::new().check(s, e).map(|r| r.report()))
+            }
+        })
+        .unwrap();
+        assert_eq!(parallel(&jobs, 1, replay).unwrap(), fresh);
+        jobs.reverse();
+        let mut rev = parallel(&jobs, 7, replay).unwrap();
+        rev.reverse();
+        assert_eq!(rev, fresh);
+    }
     #[cfg(panic = "unwind")]
     #[test]
     fn join_every_worker_even_after_failure() {
         use std::sync::atomic::{AtomicUsize, Ordering};
+        for workers in [1, 4] {
+            assert_eq!(
+                parallel(&[(Q, P)], workers, |_, _| panic!("injected")),
+                Err("worker failed")
+            );
+        }
         let done = AtomicUsize::new(0);
         let r = parallel(&[(Q, P), (Q, LIMIT), (Q, P)], 3, |jobs, out| {
             if jobs[0].1 == LIMIT {

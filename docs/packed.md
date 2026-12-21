@@ -1,6 +1,14 @@
 # Checking a read-only transition table
 
-P32 and P64 are optional four-argument byte counters. They move policy-specific work out of a loop's instruction stream. The entire code vocabulary is four literal leaves. An application chooses a [transition policy](fold.md) in FT01 and supplies the lookup bytes. Splendida checks which policy the **combination** implements. The same code can implement very different policies.
+### Load ordering
+
+Applications that require a fence call `packed::check_fenced`. Its receipt type `Fenced` is distinct from the ordinary `Checked` result. P32F and P64F must branch to an LFENCE immediately before the next guarded input load, including loop continuation. The original command-line fixtures and Lean byte decoder refer to the unfenced forms. The separate guarded recognizer does not confer a theorem about processor behavior.
+
+[Intel's guidance](https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/advisory-guidance/bounds-check-bypass.html) and [AMD's recommendations](https://www.amd.com/content/dam/amd/en/documents/resources/software-techniques-for-managing-speculation.pdf) motivate checking placement and the deployment's serialization conditions separately. Neither the presence of these bytes nor architectural address bounds establish cache isolation or constant-time execution.
+
+### Original table interface
+
+P32 and P64 are optional four-argument byte counters. They move policy-specific work out of a loop's instruction stream. The original vocabulary is four literal leaves. The Rust library also checks four independently selected fenced forms. An application chooses a [transition policy](fold.md) in FT01 and supplies the lookup bytes. Splendida checks which policy the **combination** implements. The same code can implement very different policies.
 
 ## Standalone use
 

@@ -1,0 +1,7 @@
+SPX1
+SPO1 Z a b
+ge a
+ge b
+eq 17 a * 23 b * + 1997 -
+goal ge 17 a * 23 b * - 17 a * 23 b * - * 14400 -
+at 62 41

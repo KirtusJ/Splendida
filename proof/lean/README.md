@@ -1,5 +1,7 @@
 # Independent Lean route
 
+The optional [event-index proof](Splendida/Seams.lean) covers the ordered write trace, capacity bound, and reconstruction at arbitrary cuts. Run `lake build Splendida.Seams` here to build its prerequisites and inspect the printed axiom dependencies. This argument is separate from the standalone [polynomial receiver](../../docs/order.md), which needs no Lean installation.
+
 For typed byte streams use the [EF01 and SF01 replay](Streaming.md). For either argument register, including proof of refusals, use [literal threshold judgments](Threshold.md). The instructions below cover SP01.
 
 The [four-argument counter replay](../../docs/packed.md) couples literal code to an independently selected policy and a separately supplied lookup array. [Grouped replay](../../docs/grouped.md#kernel-route) transfers this claim to a bounded block under the same P64 policy. [Event selection](../../docs/events.md) reuses the packed claim to locate one triggering byte.

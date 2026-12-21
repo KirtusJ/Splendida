@@ -6,6 +6,7 @@
 mod native;
 pub mod observe;
 pub mod scatter;
+pub mod seams;
 mod search;
 pub mod stream;
 mod table;

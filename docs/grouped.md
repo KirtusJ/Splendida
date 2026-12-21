@@ -1,5 +1,7 @@
 # Changing the loop without rechecking the table
 
+The additional library entry points `grouped::check_fenced` and `grouped::transfer_fenced` require barriers at both the block and remainder targets. Transfer takes a fenced P64 receipt. Its output is a distinct grouped `Fenced` receipt. The original unfenced GB01 fixtures and their Lean model remain separate. See [load ordering](packed.md#load-ordering) for the hardware limits.
+
 [Packed counters](packed.md) · [Independent Rust decoder](../src/grouped.rs) · [Examples](../examples/grouped) · [Kernel theorem](../proof/lean/Splendida/GroupedProof.lean)
 
 GB01 is an optional x86-64 family for a receiver with a P64 byte policy. It processes a fixed number k of transitions together and handles any remaining bytes individually. Permitted k are 2 through 8. There is one spelling per width and ABI. The 14 programs are data to the standalone assistant. The verifier runs without BMI2 or Lean.

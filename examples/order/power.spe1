@@ -1,0 +1,17 @@
+SPE1
+SPO1 R x y z t
+ge x
+ge y
+ge z
+gt t
+gt x y + z + 3 t * -
+goal gt x x * x * y y * y * + z z * z * + 3 t * t * t * -
+at 2 2 3 2
+scale 1
+weighted 1 0 x t -
+weighted 2 3 x t -
+weighted 1 1 y t -
+weighted 2 3 y t -
+weighted 1 2 z t -
+weighted 2 3 z t -
+term 3 3 3 4

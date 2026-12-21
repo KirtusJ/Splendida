@@ -1,0 +1,6 @@
+SPO1 Z x y z
+ge 5 x - y -
+ge x 1 -
+gt y 1 -
+eq z x y * -
+goal gt x x 17 3 x * - * 6 - * y y 2 y - * 17 + * + z 2 x * 4 y * + 26 - * + 6 -

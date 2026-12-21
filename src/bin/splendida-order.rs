@@ -68,11 +68,15 @@ fn describe(ws: &mut Workspace, raw: &[u8]) -> Result<String, Error> {
     Ok(s)
 }
 fn status(v: Result<Report, Error>) -> (u8, String) {
-    match v{
-        Ok(r) if r.verdict==Verdict::Proved=>(0,format!("PROVED  domain={:?} scale={} summands={} used_mask={:#04x} strict_summand={} products={}",r.domain,r.scale,r.summands,r.used,r.strict,r.products)),
-        Ok(r)=>(REFUTED,format!("REFUTED  domain={:?} products={}",r.domain,r.products)),
-        Err(Error::Limit(l))=>(UNKNOWN,format!("INCONCLUSIVE  {l:?} limit")),
-        Err(e)=>(BAD,format!("REJECTED  {e:?}")),
+    match v {
+        Ok(r) if r.verdict == Verdict::Proved => (0, format!(
+            "PROVED  domain={:?} scale={} summands={} used_mask={:#04x} strict_summand={} products={}",
+            r.domain, r.scale, r.summands, r.used, r.strict, r.products
+        )),
+        Ok(r) => (REFUTED, format!("REFUTED  domain={:?} products={}",r.domain,r.products)),
+        Err(Error::Limit(l)) => (UNKNOWN,format!("INCONCLUSIVE  {l:?} limit")),
+        Err(Error::Disagreement) => (BAD, "INTERNAL ERROR  identity and point disagree".into()),
+        Err(e) => (BAD,format!("REJECTED  {e:?}")),
     }
 }
 fn publish(text: &[u8], code: u8) -> Result<u8, String> {
@@ -111,7 +115,7 @@ fn run() -> Result<u8, String> {
         return match ws.check(&stmt, &proposed) {
             Ok(r) => publish(
                 &proposed,
-                if r.verdict == Verdict::Refuted {
+                if r.report().verdict == Verdict::Refuted {
                     REFUTED
                 } else {
                     0
@@ -128,7 +132,7 @@ fn run() -> Result<u8, String> {
         return publish(echo.as_bytes(), 0);
     }
     let proof = read(&args[2], EVIDENCE_BYTES)?;
-    let r = ws.check(&stmt, &proof);
+    let r = ws.check(&stmt, &proof).map(|r| r.report());
     let (code, line) = status(r);
     if r.is_ok() {
         echo.push_str("Evidence after the bound statement\n");

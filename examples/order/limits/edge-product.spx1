@@ -1,0 +1,12 @@
+SPX1
+SPO1 Z a b c d e
+gt a
+gt b
+gt c
+gt d
+gt e
+eq a b * c d * -
+eq b d * a e * -
+eq a b + c + d + e + 92 -
+goal ge a c + e - a c + e - 2 + * b d + e - 12 - b d + e - 12 - * +
+at 14 18 12 21 27

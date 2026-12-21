@@ -1,0 +1,9 @@
+SPO1 R a b c d
+ge a
+gt b a -
+gt c b -
+gt d c -
+ge 9 c b - * b a - -
+ge 9 d c - * c b - -
+ge 255 d -
+goal ge 27 c * 9 b * 21 c * + a - 2 d * - -

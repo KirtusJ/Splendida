@@ -46,7 +46,13 @@ jobs:
           python -IBSO tests/grouped_replay.py "$groups"
           cascade="$RUNNER_TEMP/core/target/release/splendida-cascade"
           if [[ "$RUNNER_OS" == Windows ]]; then cascade="$cascade.exe"; fi
+          order="$RUNNER_TEMP/core/target/release/splendida-order"
+          if [[ "$RUNNER_OS" == Windows ]]; then order="$order.exe"; fi
+          python -IBSO tests/order_replay.py "$order"
+          cargo test --offline --locked --release --test order --test seams --bin splendida-order
           cargo build --offline --locked --lib
+          rustdoc --edition 2021 --test docs/order.md --extern "splendida=target/debug/libsplendida.rlib"
+          rustdoc --edition 2021 --test docs/scatter.md --extern "splendida=target/debug/libsplendida.rlib"
           rustdoc --edition 2021 --test docs/handoff.md --extern "splendida=target/debug/libsplendida.rlib"
           rustdoc --edition 2021 --test docs/indexed.md --extern "splendida=target/debug/libsplendida.rlib"
           python -IBSO tests/cascade_replay.py "$cascade" --observe "$observe"

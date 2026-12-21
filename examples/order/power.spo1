@@ -1,0 +1,7 @@
+SPO1 R x y z t
+ge x
+ge y
+ge z
+gt t
+gt x y + z + 3 t * -
+goal gt x x * x * y y * y * + z z * z * + 3 t * t * t * -

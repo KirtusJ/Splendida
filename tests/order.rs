@@ -2,7 +2,7 @@ use splendida::order::{Error, Limit, Report, Verdict, Workspace, EVIDENCE_BYTES,
 
 fn run<const N: usize>(ws: &mut Workspace<N>, s: &str, e: &str) -> Result<Report, Error> {
     let p = format!("SPE1\n{s}at {e}\n");
-    ws.check(s.as_bytes(), p.as_bytes())
+    ws.check(s.as_bytes(), p.as_bytes()).map(|r| r.report())
 }
 const SAME: &str = "SPO1 Z x\ngoal eq x x -\n";
 const BASE: &str = "SPO1 Z x\nge x\ngoal ge x\n";
@@ -133,7 +133,10 @@ fn saturation_cancellation_depth_and_reuse() {
 fn exact_binding_strictness_and_feasibility() {
     let mut ws = Workspace::<64>::new();
     let p = format!("SPE1\n{BASE}at {ONE}\n");
-    let r = ws.check(BASE.as_bytes(), p.as_bytes()).unwrap();
+    let receipt = ws.check(BASE.as_bytes(), p.as_bytes()).unwrap();
+    assert_eq!(receipt.statement(), BASE.as_bytes());
+    assert_eq!(receipt.evidence(), p.as_bytes());
+    let r = receipt.report();
     assert_eq!((r.verdict, r.used, r.summands), (Verdict::Proved, 1, 1));
     for s in [
         BASE.replace("Z", "R"),
@@ -261,6 +264,17 @@ fn deterministic_caps() {
         .unwrap()
         .join()
         .unwrap();
+}
+
+#[test]
+fn failed_sum_is_not_a_premise_in_the_next_check() {
+    let mut w = Workspace::<64>::new();
+    assert_eq!(
+        run(&mut w, BASE, "0\nscale 1\nterm 1 0\nterm 1 1"),
+        Err(Error::Syntax)
+    );
+    assert_eq!(run(&mut w, BASE, "0\nscale 1"), Err(Error::Identity));
+    assert!(run(&mut w, BASE, ONE).is_ok());
 }
 
 #[test]
