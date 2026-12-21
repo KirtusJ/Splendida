@@ -1,6 +1,7 @@
-//! Finite proof search over receiver-selected contracts. No heap or OS calls.
-//! No input is loaded as code. Each profile defines its own proof rules.
+//! Proof assistance for receiver-selected contracts, with no heap or OS calls
+//! in the checker. No submitted byte sequence is loaded as code.
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod invariant;
 pub mod sp01;

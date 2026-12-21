@@ -1,0 +1,46 @@
+# Finite invariants
+
+The [library](../src/invariant.rs) checks a proposed set of states against **your** transition rule. It has no knowledge of an instruction set. A system may have infinitely many states. Only the supplied candidate needs to be finite.
+
+This is an experimental Rust API. The SP01 command still takes exactly one binary request. A state list cannot be passed to that command.
+
+## What you supply
+
+* One initial state.
+* A stable rule that inspects the state, checks the local obligation and produces an error or exactly one of `Stop`, `One(s)`, `Both(s,t)`. Stop means the state is valid and cannot continue. A failed inspection must produce an error.
+* A slice of states. Enumeration order and repetitions do not affect acceptance. The first diagnostic can depend on the order.
+
+`check` requires the initial state to occur and checks every listed state, including the unreachable ones. Each required successor must also occur. It returns the first local error, missing start or missing successor it encounters. A rejected candidate may contain just one unrelated bad state.
+
+`explore` is an optional breadth-first search. Supply a mutable buffer. It writes each new state once, returns the occupied prefix on success and distinguishes exhaustion from an inspection error. Only the prefix matters. Never take the contents of the buffer after an error as a proof. A conservative model can admit an impossible path to a bad state.
+
+`check` and `explore` both take a state type that implements `Copy + Eq`. Use structural equality over every field that can change the checked property or successors. Deriving equality over a type that omits the stack, for instance, cannot justify a claim about return targets. Treat the rule as part of the trusted implementation. Interior mutability, hidden input or incorrect equality can invalidate the reasoning even if Rust accepts the program.
+
+## Worked example
+
+```rust
+use splendida::invariant::{check, explore, Next};
+
+let step = |s| match s {
+    0 => Ok(Next::One(1)),
+    1 => Ok(Next::Both(0, 2)),
+    2 => Ok(Next::Stop),
+    _ => Err("unknown state"),
+};
+let mut buffer = [0; 3];
+let list = explore(0, &mut buffer, step).unwrap();
+assert_eq!(check(0, list, step), Ok(()));
+assert!(check(0, &[0, 1], step).is_err());
+```
+
+The path 0 → 1 → 0 can repeat forever. Its existence is consistent with every finite prefix satisfying the local obligation.
+
+For a candidate of length n the checker makes at most n inspections and 2n + 1 linear membership tests. The search uses at most the supplied capacity in inspections, with at most two linear tests per inspection. Both favor small state sets. They allocate no heap. Bounds exclude the cost and behavior of supplied callbacks, equality and state copying.
+
+## Logical basis and limit
+
+[Lean](../proof/lean/Splendida/Invariant.lean) proves the finite list rule equivalent to initial membership, local success and closure for all listed states. Induction then establishes local success along every finite path. If a list denotes exactly the reachable set, acceptance is equivalent to absence of reachable errors. For a concrete system, `transfer` requires initial correspondence, a local safety implication and coverage of **every** concrete transition. These are obligations for each application.
+
+Consider a start that can stop safely or reach an error. Omitting the latter edge lets a two-state list pass. Replacing error by stop lets a three-state list pass. The [Lean examples](../proof/lean/tests/Invariant.lean) and [Rust controls](../tests/invariant.rs) exhibit this gap. A verdict about a submitted model cannot establish that the model includes the right edges.
+
+The theorems concern a mathematical checker. They do not verify the Rust compiler, this Rust implementation, a particular state abstraction or the hardware. See [the test record](../review/closure-results.md).
