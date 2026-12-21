@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.bin binary
+*.sp01 binary
+*.tsv text eol=lf

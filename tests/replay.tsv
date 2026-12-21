@@ -1,0 +1,7 @@
+source	target	expected
+borrow	borrow	accept
+borrow	changed-limit	reject
+borrow	changed-byte	reject
+borrow	trailing	reject
+borrow	borrow-long	reject
+inclusive	strict	reject
