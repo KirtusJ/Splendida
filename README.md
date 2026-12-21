@@ -6,7 +6,7 @@
 
 # Proof assistance for binary programs
 
-[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
+[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Switching implementations](docs/stream.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
 
 Splendida is a standalone proof assistant for bounded binary program claims. The first profile checks [Emperor x86-64](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64) unsigned predicates. It either constructs a proof under the profile's rules, finds the smallest input that contradicts the requirement, or reports that the source is outside the supported language.
 

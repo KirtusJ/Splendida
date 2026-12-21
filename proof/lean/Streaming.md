@@ -58,6 +58,17 @@ The headers have the same field layout with different tags. Compare the complete
 
 [Observation](Splendida/Observation.lean) checks the parsed SC01 relation on every related pair and every input byte. [Relation](Splendida/Relation.lean) gives its preservation theorem. This is a different evaluation strategy from the canonical class anchors in standalone Rust. For SD01, [Difference](Splendida/Difference.lean) uses induction on the concrete word. The theorem covers its proper prefixes. It makes no claim that another word could not be shorter. Both statements use the decoded step and the abstract input list. They do not assert that the final states can be exchanged, or repeat the SF01 driver's modeled memory-trace conclusion. See [the format and examples](../../docs/observation.md).
 
+## Changing implementation between chunks
+
+[Switch.lean](Splendida/Switch.lean) admits one piece using the existing representation decision. Each piece uses its own calling convention, program and injective map. The common decoded table fixes the abstract state type. Inverse lookup enumerates the states and finds the unique representative. For any finite list of such pieces, `same_run` proves equality of the decoded final state and exact total with a single pass over their concatenated input. The empty list and empty pieces are included. The separate [block scanner test](tests/Switch.lean) carries over the sharper count bound and exhibits an incorrect raw handoff.
+
+```sh
+lake build Splendida.Switch Splendida.Blocks
+lake env lean tests/Switch.lean
+```
+
+This theorem uses the abstract instruction semantics. The separate cursor result supplies bounds for an individual representable slice. Input provenance, which slices the application supplies, native dispatch and the [Rust callback implementation](../../docs/stream.md) remain outside the composition proof.
+
 ## Trust boundary
 
 The main theorem's axiom report lists propositional extensionality, classical choice and quotient soundness. It does not require native evaluation as an axiom. The optional replay trusts the Lean kernel, trusted imported declarations and local runtime, the path from input bytes to literal expression and the status and output path. It supplies no formal refinement of the Rust implementation.

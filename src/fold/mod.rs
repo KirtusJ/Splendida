@@ -6,6 +6,7 @@
 mod native;
 pub mod observe;
 mod search;
+pub mod stream;
 mod table;
 
 pub use search::prove;

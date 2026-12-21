@@ -54,6 +54,24 @@ impl<'a> Table<'a> {
         self.states
     }
 
+    /// Look up one transition without expanding a row. At most 256 runs
+    /// are searched. The last inclusive endpoint is always 255.
+    pub fn step(&self, state: u8, byte: u8) -> Option<Transition> {
+        let n = usize::from(state);
+        if n >= self.states {
+            return None;
+        }
+        let runs = self.data[self.offsets[n]..self.offsets[n + 1]]
+            .as_chunks::<3>()
+            .0;
+        let i = runs.partition_point(|r| r[0] < byte);
+        let [_, next, event] = *runs.get(i)?;
+        Some(Transition {
+            next,
+            event: event == 1,
+        })
+    }
+
     pub fn row(&self, state: u8) -> Option<[Transition; 256]> {
         let n = usize::from(state);
         if n >= self.states {
