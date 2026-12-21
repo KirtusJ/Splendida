@@ -16,6 +16,8 @@ The [audit](tests/Axioms.lean) enumerates the root and recursively discovers the
 
 The [disposable controls](tests/axioms.py) require a clean fixture to pass and five admitted or extra dependencies to fail for the expected reason. They include an axiom under a compiler-like name, a nested module, an admitted theorem, a native decision and an ordinary additional axiom. Ignoring declarations by spelling can silently omit the first case. Top-level discovery alone misses the second.
 
+The [prefix parity proof](Splendida/Parity.lean) derives the 64-bit scan algebraically and checks its state and count under [lane correspondence hypotheses](../../docs/parity.md).
+
 The [run contraction proof](Splendida/Runs.lean) reduces a streaming question to adjacent pairs, characterizes admissible symbol classes and proves the mask rule for a 64-bit block. The [standalone implementation](../../docs/contraction.md) works without Lean.
 
 ## Other arguments

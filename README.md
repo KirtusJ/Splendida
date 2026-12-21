@@ -13,6 +13,7 @@ A byte counter can get every immediate event right and still give a wrong answer
 Splendida checks specific mathematical and machine-program claims against requirements chosen by the receiver. It works offline without Lean. A claim can have sound supplied evidence even when search cannot discover it.
 
 - [Exact arithmetic](docs/order.md) covers bounded polynomial reasoning over integers and reals, with checked counterexamples and parallel batch replay. [Research examples](examples/order/README.md) include both successful searches and unresolved cases.
+- [Word parity](docs/parity.md) binds a three-state counter to its policy and summarizes 64-byte blocks in portable Rust. The [word proof](proof/lean/Splendida/Parity.lean) checks the count and the outgoing state under explicit mask assumptions.
 - [Event indexing](docs/scatter.md) checks a bounded write schedule against a previously verified byte counter. A separate rule determines when workers can recover the correct state from one preceding byte.
 
 The first binary profile checks [Emperor x86-64](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64) unsigned predicates. It either constructs a proof under the profile's rules, finds the smallest input that contradicts the requirement, or reports that the source is outside the supported language.
