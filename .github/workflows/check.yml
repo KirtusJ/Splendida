@@ -48,4 +48,5 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then cascade="$cascade.exe"; fi
           cargo build --offline --locked --lib
           rustdoc --edition 2021 --test docs/handoff.md --extern "splendida=target/debug/libsplendida.rlib"
+          rustdoc --edition 2021 --test docs/indexed.md --extern "splendida=target/debug/libsplendida.rlib"
           python -IBSO tests/cascade_replay.py "$cascade" --observe "$observe"

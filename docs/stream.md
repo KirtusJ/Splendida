@@ -1,5 +1,7 @@
 # Preserving state across native implementations
 
+For repeated calls, [indexed replay](indexed.md) can check the same contract with two byte lookups per input on supported tables.
+
 For a stream processed in chunks, two known functions may agree on every observation yet use different bytes for the same pending state. Raw bytes are local to a particular implementation. Splendida keeps the state in **the receiver's coordinates**. At each boundary it asks the next checked image for that state's representation.
 
 ## A split that changes the answer

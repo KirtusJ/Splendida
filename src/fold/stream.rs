@@ -30,8 +30,10 @@
 //! }
 //! ```
 
+mod indexed;
 mod transfer;
 use super::{Abi, Checked, Profile, Table};
+pub use indexed::{IndexError, Indexed};
 pub use transfer::{Landing, Transfer, Waiting};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
