@@ -1,0 +1,24 @@
+# Independent Lean route
+
+This optional project uses Lean 4.19.0. It lives outside the standalone build. Use a trusted checkout and freshly built dependencies. From this directory run
+
+```sh
+lake build
+lake env lean tests/Claims.lean
+lake env lean --run Replay.lean < ../../examples/ten.sp01 > answer.bin &&
+cmp -- ../../examples/ten.sp01 answer.bin
+```
+
+Use an unused output path. The [tests](../../tests/fixture.py) use binary pipes on Windows and Linux.
+
+## Three levels of evidence
+
+1. [Bytes.lean](Splendida/Bytes.lean) defines the six literal encodings and a full decoder. `exactBytes` proves exact re-encoding in both directions. [Machine.lean](Splendida/Machine.lean) defines register operations, return and a projection of preserved state. `fullResult` derives the exclusive cutoff for every incoming accumulator and input. `firstDifference` proves minimal disagreement. `returnsIff` proves necessity and sufficiency.
+2. [Splendida.lean](Splendida.lean) proves `acceptedIff` for an arbitrary byte list. `explains` characterizes the diagnostic and `unsupported` excludes the grammar. [Main.lean](Main.lean) compiles the function for fast evaluation. Running a compiled function depends on the compiler and runtime.
+3. [Replay.lean](Replay.lean) takes a **particular binary request** and builds a closed theorem in memory. It supplies literal byte arguments to the equivalence, discharging the acceptance premise by reflexivity. The kernel must reduce the decision on those bytes for the application to type-check. It calls [Environment.addDeclCore](https://github.com/leanprover/lean4/blob/v4.19.0/src/Lean/Environment.lean) with checking enabled and no asynchronous declaration path. It never elaborates source text supplied by the sender.
+
+Kernel replay echoes the complete request on success. Its nonzero statuses only mean **no proof obtained**. They are not the diagnostic interface of the standalone tool. The theorem resides in the temporary environment. An echoed packet carries no portable proof. The verifier relies on the trusted Lean installation, imported declarations, the reader that constructs the literal term and the output path. The model's code-to-instruction correspondence is stipulated. The kernel cannot validate a processor, the separately written Rust implementation or the native executable.
+
+[Claims.lean](tests/Claims.lean) includes closed examples and prints the axioms of the main results. On the tested toolchain `acceptedIff` and `explains` use `propext`, `Classical.choice` and `Quot.sound`. `unsupported` uses `propext` and `Quot.sound`. No admission or native decision axiom is required.
+
+For batch comparison only, `lake build sweep` builds [Sweep.lean](Sweep.lean). It consumes disposable records from a local test generator. It is outside the assistant's input contract. See [reproduction](../../review/results.md).
