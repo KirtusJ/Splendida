@@ -1,0 +1,5 @@
+SPE1
+SPO1 Z n x
+goal eq 9 n * -3 n * + -3 n * + -1 x * + -3 n * + 1 n * + -1 n * + 1 x * + -3 n * + -1 n * + 1 n * + 1 x * + -1 x * + 1 x * + 1 x * + 1 n * + 2 x n - * -
+at 1 0
+scale 1

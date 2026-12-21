@@ -1,0 +1,5 @@
+SPE1
+SPO1 Z b w
+goal eq -2 b * 12 w * + 2 7 w * b w + - * -
+at 6 1
+scale 1

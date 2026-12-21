@@ -1,0 +1,8 @@
+SPE1
+SPO1 R c
+ge c
+goal gt 2 2 c * * 3 + c 3 * -
+at 1
+scale 1
+term 1 0
+term 3

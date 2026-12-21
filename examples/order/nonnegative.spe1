@@ -1,0 +1,6 @@
+SPE1
+SPO1 Z d a b
+goal ge d b - d b - * d a - d a - * - 2 d a - * b a - * +
+at 1 0 1
+scale 1
+square 1 a b -

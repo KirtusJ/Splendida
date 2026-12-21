@@ -1,0 +1,5 @@
+SPO1 Z k a b
+gt k
+ge a
+ge b
+goal gt k b + k a + * k a + *

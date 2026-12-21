@@ -1,0 +1,7 @@
+SPE1
+SPO1 Z k a b
+ge k
+goal ge k k a + * k a + * k k b + * k a + * - k b a - * k b + * +
+at 1 0 1
+scale 1
+weighted 1 0 b a -

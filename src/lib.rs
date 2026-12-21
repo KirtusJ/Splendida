@@ -9,6 +9,7 @@ pub mod fold;
 pub mod grouped;
 pub mod handoff;
 pub mod invariant;
+pub mod order;
 pub mod packed;
 pub mod sp01;
 pub mod states;

@@ -1,0 +1,10 @@
+SPO1 Z n p q r i j c
+gt q
+ge i
+ge r i - 1 -
+ge j r -
+ge p j - 1 -
+ge c
+ge q 1 + c -
+eq p q * r + n -
+goal ge j q * r + i q 1 + * c + -

@@ -1,0 +1,14 @@
+SPE1
+SPO1 Z k a b
+gt k
+ge a
+ge b
+goal gt k b + k a + * k a + *
+at 1 1 1
+scale 1
+term 1 0 0 0
+term 2 0 0 1
+term 1 0 1 1
+term 1 0 0 2
+term 2 0 1 2
+term 1 1 1 2

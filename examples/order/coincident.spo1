@@ -1,0 +1,3 @@
+SPO1 Z d a b
+eq a b -
+goal eq d b - d b - * d a - d a - * - 2 d a - * b a - * +

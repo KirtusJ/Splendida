@@ -1,0 +1,6 @@
+SPO1 R rate diss growth flux rem alpha
+ge 2 growth * 2 flux * + rate - 2 diss * -
+ge alpha diss * rem + flux -
+gt diss
+gt 1 alpha -
+goal gt 2 growth * 2 rem * + rate -
