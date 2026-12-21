@@ -26,18 +26,27 @@ private def replay (env : Environment) (raw : Bytes) : Bool :=
 
 def main (args : List String) : IO UInt32 := do
   if !args.isEmpty then return 3
-  initSearchPath (← findSysroot)
-  let env ← importModules #[{module := `Splendida}] {} 0
-  let input ← IO.getStdin
-  let mut data := ByteArray.empty
-  for _ in [:21] do
-    if data.size ≥ 21 then break
-    let more ← input.read (21 - data.size).toUSize
-    if more.isEmpty then break
-    data := data ++ more
-  if data.size > 20 || data.size < 16 then return 2
-  if !replay env data.data.toList then return 1
-  let out ← IO.getStdout
-  out.write data
-  out.flush
-  return 0
+  try
+    let input ← IO.getStdin
+    let output ← IO.getStdout
+    if (← input.isTty) || (← output.isTty) then return (3 : UInt32)
+    let mut data := ByteArray.empty
+    for _ in [:21] do
+      if data.size ≥ 21 then break
+      let more ← input.read (21 - data.size).toUSize
+      if more.isEmpty then break
+      data := data ++ more
+    let raw := data.data.toList
+    -- A computed refusal can only deny the request. Every positive answer
+    -- still requires the kernel to accept a proof for these literal bytes.
+    match unpack raw with
+    | none => return (2 : UInt32)
+    | some (_, code) =>
+      if (decode code).isNone then return (2 : UInt32)
+    initSearchPath (← findSysroot)
+    let env ← importModules #[{module := `Splendida}] {} 0
+    if !replay env raw then return (1 : UInt32)
+    output.write data
+    output.flush
+    return (0 : UInt32)
+  catch _ => return (3 : UInt32)

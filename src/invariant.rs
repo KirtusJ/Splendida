@@ -5,7 +5,15 @@
 //! appear more than once. The state space itself need not be finite.
 //!
 //! The receiver must use stable equality and a fixed, total step function.
-//! Rust's `Eq` and `Fn` bounds alone cannot establish those assumptions.
+//! Equal states must agree on local success or failure and, on success,
+//! have the same set of successor equality classes.
+//!
+//! For an explicit quotient, the receiver must also justify the abstraction:
+//! the abstract start represents the concrete start. Whenever an abstract
+//! state represents a concrete state and its step succeeds, the concrete
+//! step must succeed and every concrete successor must be represented by
+//! some abstract successor. Extra abstract successors are allowed.
+//! Rust's `Eq` and `Fn` bounds alone cannot establish these obligations.
 //! The receiver's rule is trusted code. A candidate is a list of data.
 //!
 //! ```

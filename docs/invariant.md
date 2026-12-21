@@ -16,6 +16,10 @@ This is an experimental Rust API. The SP01 command still takes exactly one binar
 
 `check` and `explore` both take a state type that implements `Copy + Eq`. Use structural equality over every field that can change the checked property or successors. Deriving equality over a type that omits the stack, for instance, cannot justify a claim about return targets. Treat the rule as part of the trusted implementation. Interior mutability, hidden input or incorrect equality can invalidate the reasoning even if Rust accepts the program.
 
+The [fault-latch example](../tests/quotient.rs) uses equality of program counters alone. It is a stable equivalence relation. A step sets a fault at the same counter. The singleton passes even though a second step would report an error. The checker only inspects the representative it was given.
+
+For a reduced state key, equal states must agree on local success and on the set of successor keys. With an abstract machine there is a second obligation. The initial concrete state must be represented, and each successful abstract step must cover every concrete step it represents, including possible errors. An abstract step may admit additional successors. If the receiver cannot justify this relation, the conclusion concerns the abstract system alone.
+
 ## Worked example
 
 ```rust

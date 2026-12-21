@@ -20,8 +20,10 @@ private def report (x : Word) (actual expected : Bool) : ByteArray :=
 def main (args : List String) : IO UInt32 := do
   if !args.isEmpty then return 3
   try
-    let raw ← receive (← IO.getStdin)
+    let input ← IO.getStdin
     let out ← IO.getStdout
+    if (← input.isTty) || (← out.isTty) then return (3 : UInt32)
+    let raw ← receive input
     match review raw.data.toList with
     | .outside => return (2 : UInt32)
     | .accept =>
