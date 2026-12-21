@@ -11,7 +11,7 @@
 //! ```
 use super::{native, Abi, Profile, Table};
 
-pub const MAX_IMAGE: usize = 233;
+pub const MAX_IMAGE: usize = 245;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Error {
@@ -71,8 +71,13 @@ fn layout(src: &super::Checked<'_>, image: &[u8]) -> Option<()> {
     if src.abi() == Abi::SystemV {
         c.expect(&[72, 137, 249])?;
     }
-    c.expect(&[49, 210])?;
+    c.expect(&[49, 210, 139, 65, 20, 59, 65, 16])?;
+    let preflight = c.branch(&[119])?;
+    c.expect(&[72, 139, 81, 8])?;
     let pass = c.at;
+    if preflight != pass {
+        return None;
+    }
     c.expect(&[49, 192, 69, 49, 201, 69, 49, 219])?;
     c.expect(&[68, 15, 182, 81, 24, 68, 59, 73, 20])?;
     let done = c.branch(&[15, 131])?;
