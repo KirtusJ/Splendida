@@ -30,7 +30,9 @@
 //! }
 //! ```
 
+mod transfer;
 use super::{Abi, Checked, Profile, Table};
+pub use transfer::{Landing, Transfer, Waiting};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Failure {

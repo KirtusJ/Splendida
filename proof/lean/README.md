@@ -6,6 +6,8 @@ The [four-argument counter replay](../../docs/packed.md) couples literal code to
 
 The [composition replay](../../docs/cascade.md) proves the product of two scanners agrees with a submitted table, then joins that same table to a register program. Its [memory comparison](../../review/rows.md) covers both direct and row-by-row kernel reductions.
 
+The [handoff replay](../../docs/handoff.md) checks two separate native policies against the same product. The list-based landing proof covers the earliest exact destination under class information alone.
+
 For lower bounds on the number of retained control states, see [SL01 and the feedback theorem](../../docs/states.md). The literal replay of a lower bound is independent of any native instruction check.
 
 For the separate finite-state rule see [Invariant.lean](Splendida/Invariant.lean) and [its tests](../../review/closure-results.md). The SP01 replay described here does not use that rule.

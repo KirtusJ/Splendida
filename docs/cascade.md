@@ -42,7 +42,7 @@ The labels below are the bytes of the map after the header. Columns refer to the
 | No | 0 | 1 | 2 | 3 | 4 | 5 |
 | Yes | 0 | 6 | 7 | 8 | 9 | 9 |
 
-Having no preceding flag makes the pending bit immaterial to this counter. In pending mode three and four decoded bytes have the same future. The next flag aborts, while any other byte brings either case to length four or more. These are **two losses of information**. They are safe for predicting this output from any pair. The original state pair cannot in general be recovered. The [ten-state lower bound](https://github.com/KirtusJ/Emperor/tree/8712018476b393b8dfe05c8568a0936dce0879b8/languages/x86-64/fold/applications/frames) is a separate SL01 argument.
+Having no preceding flag makes the pending bit immaterial to this counter. In pending mode three and four decoded bytes have the same future. The next flag aborts, while any other byte brings either case to length four or more. These are **two losses of information**. They are safe for predicting this output from any pair. The original state pair cannot in general be recovered. The [handoff rule](handoff.md) can still recover the current destination after more input. The [ten-state lower bound](https://github.com/KirtusJ/Emperor/tree/8712018476b393b8dfe05c8568a0936dce0879b8/languages/x86-64/fold/applications/frames) is a separate SL01 argument.
 
 ## What a checked map establishes
 

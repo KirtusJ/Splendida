@@ -7,6 +7,7 @@ pub mod cascade;
 pub mod events;
 pub mod fold;
 pub mod grouped;
+pub mod handoff;
 pub mod invariant;
 pub mod packed;
 pub mod sp01;
