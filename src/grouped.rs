@@ -13,6 +13,7 @@ use crate::{
 };
 
 pub const MAX_IMAGE: usize = 228;
+pub const MAX_FENCED: usize = MAX_IMAGE + 6;
 
 /// A forward-only reader over the file. Branches must resolve to the exact
 /// cursor boundary found by decoding, not an offset inferred from a prefix.
@@ -50,8 +51,8 @@ impl Reader<'_> {
     }
 }
 
-fn parse(abi: Abi, k: u8, image: &[u8]) -> Option<()> {
-    if !(2..=8).contains(&k) || image.len() > MAX_IMAGE {
+fn read_loop(abi: Abi, k: u8, image: &[u8], fence: bool) -> Option<()> {
+    if !(2..=8).contains(&k) || image.len() > (if fence { MAX_FENCED } else { MAX_IMAGE }) {
         return None;
     }
     let mut r = Reader { image, at: 0 };
@@ -63,6 +64,9 @@ fn parse(abi: Abi, k: u8, image: &[u8]) -> Option<()> {
     r.take(&[131, 250, k])?;
     let residue = r.branch(&[15, 130], true)?;
     let head = r.at;
+    if fence {
+        r.take(&[15, 174, 232])?;
+    }
     for j in 0..k {
         r.transition(j)?;
     }
@@ -75,6 +79,9 @@ fn parse(abi: Abi, k: u8, image: &[u8]) -> Option<()> {
     r.take(&[133, 210])?;
     let finish = r.branch(&[116], false)?;
     let tail = r.at;
+    if fence {
+        r.take(&[15, 174, 232])?;
+    }
     r.transition(0)?;
     r.take(&[73, 255, 193, 255, 202])?;
     if r.branch(&[117], false)? != tail || finish != r.at {
@@ -125,13 +132,52 @@ pub fn transfer<'a>(
     if prior.layout() != Layout::P64 {
         return Err(Error::Layout);
     }
-    parse(prior.abi(), k, image).ok_or(Error::Code)?;
+    read_loop(prior.abi(), k, image, false).ok_or(Error::Code)?;
     Ok(Checked {
         abi: prior.abi(),
         steps: k,
         policy: prior.policy(),
         image,
         data: prior.data(),
+    })
+}
+
+/// Check both barrier targets afresh. Only table facts cross from a prior claim.
+pub fn transfer_fenced<'a>(
+    prior: packed::Checked<'a>,
+    k: u8,
+    image: &'a [u8],
+) -> Result<Checked<'a>, Error> {
+    if prior.layout() != Layout::P64 {
+        return Err(Error::Layout);
+    }
+    read_loop(prior.abi(), k, image, true).ok_or(Error::Code)?;
+    Ok(Checked {
+        abi: prior.abi(),
+        steps: k,
+        policy: prior.policy(),
+        image,
+        data: prior.data(),
+    })
+}
+
+/// Require a load fence for every block and every residual byte. This is
+/// a structural condition, with no CPU or side-channel guarantee.
+pub fn check_fenced<'a>(
+    abi: Abi,
+    k: u8,
+    policy: &'a [u8],
+    image: &'a [u8],
+    data: &'a [u8],
+) -> Result<Checked<'a>, Error> {
+    read_loop(abi, k, image, true).ok_or(Error::Code)?;
+    packed::agrees(Layout::P64, policy, data)?;
+    Ok(Checked {
+        abi,
+        steps: k,
+        policy,
+        image,
+        data,
     })
 }
 
@@ -143,7 +189,7 @@ pub fn check<'a>(
     image: &'a [u8],
     data: &'a [u8],
 ) -> Result<Checked<'a>, Error> {
-    parse(abi, k, image).ok_or(Error::Code)?;
+    read_loop(abi, k, image, false).ok_or(Error::Code)?;
     packed::agrees(Layout::P64, policy, data)?;
     Ok(Checked {
         abi,

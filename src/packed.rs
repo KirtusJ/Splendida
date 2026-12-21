@@ -10,6 +10,8 @@
 use crate::fold::{Abi, Table, Transition};
 pub const MAX_POLICY: usize = 5 + 8 * 3 * 256;
 pub const MAX_IMAGE: usize = 66;
+/// Largest table loop with a load fence at the branch target.
+pub const MAX_FENCED: usize = MAX_IMAGE + 3;
 pub const MAX_DATA: usize = 2048;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,7 +126,7 @@ pub fn derive(layout: Layout, policy: &[u8]) -> Result<Proposal, Error> {
 
 // Recognize the dispatch by structural slices. Relative branches must
 // target the common return and the first load, respectively.
-fn recognizes(layout: Layout, abi: Abi, code: &[u8]) -> bool {
+fn recognizes(layout: Layout, abi: Abi, code: &[u8], fence: bool) -> bool {
     let entry: &[u8] = match abi {
         Abi::SystemV => b"\x49\x89\xcb\x49\x89\xf9\x0f\xb6\xca\x89\xf2",
         Abi::Windows => b"\x4d\x89\xcb\x49\x89\xc9\x41\x0f\xb6\xc8",
@@ -144,6 +146,16 @@ fn recognizes(layout: Layout, abi: Abi, code: &[u8]) -> bool {
     if usize::from(back.wrapping_neg()) != middle.len() + 1 {
         return false;
     }
+    // The displacement above must lead to the fence itself. A fence
+    // at entry only would not cover a continuation through the back edge.
+    let middle = if fence {
+        let Some(rest) = middle.strip_prefix(&[15, 174, 232]) else {
+            return false;
+        };
+        rest
+    } else {
+        middle
+    };
     let Some(words) = middle.strip_prefix(b"\x45\x0f\xb6\x01") else {
         return false;
     };
@@ -224,6 +236,29 @@ pub(crate) fn agrees(layout: Layout, policy: &[u8], data: &[u8]) -> Result<(), E
     Ok(())
 }
 
+/// Require LFENCE immediately before the load, including on continuation.
+/// This checks a byte placement and the same architectural result. Host
+/// serialization and microarchitectural isolation are separate questions.
+pub fn check_fenced<'a>(
+    layout: Layout,
+    abi: Abi,
+    policy: &'a [u8],
+    image: &'a [u8],
+    data: &'a [u8],
+) -> Result<Checked<'a>, Error> {
+    if image.len() > MAX_FENCED || !recognizes(layout, abi, image, true) {
+        return Err(Error::Code);
+    }
+    agrees(layout, policy, data)?;
+    Ok(Checked {
+        abi,
+        layout,
+        policy,
+        image,
+        data,
+    })
+}
+
 /// Check code before policy before storage. Decode independently of the
 /// producer, in input-byte order. Entries outside the policy are checked too.
 pub fn check<'a>(
@@ -233,7 +268,7 @@ pub fn check<'a>(
     image: &'a [u8],
     data: &'a [u8],
 ) -> Result<Checked<'a>, Error> {
-    if image.len() > MAX_IMAGE || !recognizes(layout, abi, image) {
+    if image.len() > MAX_IMAGE || !recognizes(layout, abi, image, false) {
         return Err(Error::Code);
     }
     agrees(layout, policy, data)?;
