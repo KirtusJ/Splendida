@@ -43,4 +43,10 @@ For a candidate of length n the checker makes at most n inspections and 2n + 1 l
 
 Consider a start that can stop safely or reach an error. Omitting the latter edge lets a two-state list pass. Replacing error by stop lets a three-state list pass. The [Lean examples](../proof/lean/tests/Invariant.lean) and [Rust controls](../tests/invariant.rs) exhibit this gap. A verdict about a submitted model cannot establish that the model includes the right edges.
 
+### Which states can actually occur in the model?
+
+A closed list may contain states that cannot be reached. Take an initial state 0 that stops, together with an isolated cycle 1 → 2 → 1. The list [0, 1, 2] passes. Removing any one entry makes it fail. Yet [0] alone is enough. Testing single omissions cannot establish minimality.
+
+An optional Lean rule checks the discovery order. Begin with the initial state known. For each entry, check that it is already known, then mark its successors as known. By induction every entry is reachable. Combining this result with closure gives the equivalence in `exactReach`. Different orders of the same set can give different outcomes for this extra test. Duplicates are harmless. This additional proof concerns the submitted abstract relation. Feasibility on the underlying system is a separate question.
+
 The theorems concern a mathematical checker. They do not verify the Rust compiler, this Rust implementation, a particular state abstraction or the hardware. See [the test record](../review/closure-results.md).

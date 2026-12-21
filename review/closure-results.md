@@ -37,6 +37,8 @@ lake build Splendida.Invariant
 lake env lean tests/Invariant.lean
 ```
 
-Local checks used Rust 1.100.1 on Windows and Lean 4.19.0. The four named Lean theorems reported `propext` and `Quot.sound`. No external mathematical library is needed. The library also compiled for `x86_64-unknown-none`. Compilation for that target is distinct from booting a system.
+Local checks used Rust 1.100.1 on Windows and Lean 4.19.0. The five reported Lean theorems, including `exactReach`, reported `propext` and `Quot.sound`. No external mathematical library is needed. The library also compiled for `x86_64-unknown-none`. Compilation for that target is distinct from booting a system.
+
+The [extra examples](../proof/lean/tests/Invariant.lean) distinguish a disconnected cycle, an exact list in the wrong order and a list with duplicate entries. The discovery-order check remains in the optional replay. The standalone Rust checker still accepts arbitrary finite inductive invariants and makes no claim that all entries are reachable.
 
 The agreement claim is supported within the enumerated domain. The unrestricted transfer claim is false without the simulation hypotheses. The relative value of a common checker over application-specific checks remains an open engineering question.

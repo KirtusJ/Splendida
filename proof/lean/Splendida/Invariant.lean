@@ -71,6 +71,43 @@ theorem exactList [DecidableEq S] (step : S → Outcome S) (start : S) (inv : Li
     have path := (exactly _).mp hx
     exact ⟨safe _ path, fun _ edge => (exactly _).mpr (.advance path edge)⟩
 
+/-- An independent test of discovery order. A listed state must already be
+    known, either initially or via a previously listed predecessor. No
+    uniqueness or ordering between siblings is needed. Alone this says
+    nothing about errors or omitted states. -/
+def justified [DecidableEq S] (step : S → Outcome S) : List S → List S → Bool
+  | _, [] => true
+  | seen, x :: xs =>
+    decide (x ∈ seen) && justified step (targets (step x) ++ seen) xs
+
+theorem entryReach [DecidableEq S] {step : S → Outcome S} {start : S}
+    {seen inv : List S} (known : ∀ x ∈ seen, Reach (Edge step) start x)
+    (ok : justified step seen inv = true) :
+    ∀ x ∈ inv, Reach (Edge step) start x := by
+  induction inv generalizing seen with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [justified, Bool.and_eq_true, decide_eq_true_eq] at ok
+    have hx := known x ok.1
+    have more : ∀ y ∈ targets (step x) ++ seen, Reach (Edge step) start y := by
+      intro y mem
+      rcases List.mem_append.mp mem with edge | old
+      · exact .advance hx edge
+      · exact known y old
+    intro y mem
+    rcases List.mem_cons.mp mem with rfl | tail
+    · exact hx
+    · exact ih more ok.2 y tail
+
+theorem exactReach [DecidableEq S] {step : S → Outcome S} {start : S} {inv : List S}
+    (accepted : check step start inv = true) (order : justified step [start] inv = true)
+    (x : S) : x ∈ inv ↔ Reach (Edge step) start x := by
+  have seed : ∀ y ∈ [start], Reach (Edge step) start y := by
+    intro y mem
+    have e : y = start := List.mem_singleton.mp mem
+    exact e.symm ▸ (Reach.here : Reach (Edge step) start start)
+  exact ⟨entryReach seed order x, fun path => (sound accepted path).1⟩
+
 /-- The external model supplies *all* concrete steps and a local simulation
     argument. These hypotheses are not conclusions of the checker. -/
 theorem transfer [DecidableEq S] {C : Type} {step : S → Outcome S} {start : S}
