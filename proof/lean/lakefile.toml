@@ -1,0 +1,10 @@
+name = "splendida"
+version = "0.1.0"
+defaultTargets = ["splendida-lean"]
+
+[[lean_lib]]
+name = "Splendida"
+
+[[lean_exe]]
+name = "splendida-lean"
+root = "Main"
