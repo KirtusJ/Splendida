@@ -93,9 +93,23 @@ pub(super) fn row(code: &[u8], seed: u8) -> Result<[Transition; 256], Error> {
 }
 
 pub(super) fn evaluate<const EXTENDED: bool>(
-    mut code: &[u8],
+    code: &[u8],
     seed: u8,
 ) -> Result<[Transition; 256], Error> {
+    decoded::<EXTENDED>(code, seed).map(|r| r.0)
+}
+
+/// Export an instruction boundary from the same decoder that checked the
+/// event. Neither literal bytes nor example executions locate the insertion.
+pub(super) fn emission(code: &[u8]) -> Result<usize, Error> {
+    decoded::<false>(code, 0).map(|r| r.1)
+}
+
+fn decoded<const EXTENDED: bool>(
+    mut code: &[u8],
+    seed: u8,
+) -> Result<([Transition; 256], usize), Error> {
+    let total = code.len();
     use Range::{Bit, Byte};
     let mut r = Registers::at(seed);
     let mut event = None;
@@ -117,7 +131,7 @@ pub(super) fn evaluate<const EXTENDED: bool>(
                 if bits.iter().any(|&b| b > 1) {
                     return Err(NO);
                 }
-                event = Some(bits);
+                event = Some((bits, total - code.len() - 3));
             }
             (0x45, 0x89) => {
                 let (values, kind) = Right::Reg(g).values(&r)?;
@@ -193,9 +207,12 @@ pub(super) fn evaluate<const EXTENDED: bool>(
     if !code.is_empty() {
         return Err(NO);
     }
-    let emitted = event.ok_or(NO)?;
-    Ok(core::array::from_fn(|i| Transition {
-        next: r.v[2][i],
-        event: emitted[i] == 1,
-    }))
+    let (emitted, site) = event.ok_or(NO)?;
+    Ok((
+        core::array::from_fn(|i| Transition {
+            next: r.v[2][i],
+            event: emitted[i] == 1,
+        }),
+        site,
+    ))
 }

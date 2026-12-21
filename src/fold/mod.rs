@@ -5,6 +5,7 @@
 //! No operating system, native execution or dynamic allocation is required.
 mod native;
 pub mod observe;
+pub mod scatter;
 mod search;
 pub mod stream;
 mod table;
