@@ -12,6 +12,8 @@ Splendida is a standalone proof assistant for bounded binary program claims. The
 
 A separate [experimental library rule](docs/invariant.md) checks finite inductive invariants. An application supplies the state type and the possible steps. The [finite comparison](review/closure-results.md) covers all four-state systems with up to two successors per state. The rule is independent of the SP01 file format.
 
+The experimental [two-convention rule](docs/threshold.md) compares complete Windows x64 and System V functions with a caller-selected predicate. It is a library interface. SP01 files retain their original System V interpretation.
+
 ## Build once
 
 The Rust library uses `no_std`, has no external dependencies and allocates no heap for proof search. The command-line interface uses the Rust standard library for binary I/O. Both build without Lean, Python, a network connection or a package download on a system with Rust and its linker installed.
