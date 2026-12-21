@@ -26,7 +26,7 @@ The table in the last command is selected independently. Comparing a freshly syn
 Given three canonical [FT01 tables](fold.md), let the left table be A and the right modes be B₀ and B₁. At pair (i,j) and byte x compute
 
 1. (u,b) = A(i,x).
-2. (v,e) = B[b](j,x).
+2. (v,e) = `B_b(j,x)`.
 3. Report e and continue from (u,v).
 
 Both machines see x once. The bit b selects a rule **before** the right machine steps. There is no look-ahead, silent transition, final output, independent cursor for the second machine, or arbitrary user callback.
