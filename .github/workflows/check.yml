@@ -32,6 +32,7 @@ jobs:
           fold="$RUNNER_TEMP/core/target/release/splendida-fold"
           if [[ "$RUNNER_OS" == Windows ]]; then fold="$fold.exe"; fi
           python -IBSO tests/fold_cli.py "$fold"
+          python -IBSO tests/contraction.py "$fold"
           observe="$RUNNER_TEMP/core/target/release/splendida-observe"
           if [[ "$RUNNER_OS" == Windows ]]; then observe="$observe.exe"; fi
           python -IBSO tests/observe_cli.py "$observe"
@@ -49,7 +50,7 @@ jobs:
           order="$RUNNER_TEMP/core/target/release/splendida-order"
           if [[ "$RUNNER_OS" == Windows ]]; then order="$order.exe"; fi
           python -IBSO tests/order_replay.py "$order"
-          cargo test --offline --locked --release --test order --test seams --bin splendida-order
+          cargo test --offline --locked --release --test order --test seams --test runs --bin splendida-order
           cargo build --offline --locked --lib
           rustdoc --edition 2021 --test docs/order.md --extern "splendida=target/debug/libsplendida.rlib"
           rustdoc --edition 2021 --test docs/scatter.md --extern "splendida=target/debug/libsplendida.rlib"

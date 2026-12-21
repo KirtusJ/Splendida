@@ -1,9 +1,11 @@
 name = "splendida"
 version = "0.1.0"
-defaultTargets = ["splendida-lean"]
+defaultTargets = ["splendida-lean", "Splendida"]
 
 [[lean_lib]]
 name = "Splendida"
+globs = ["Splendida", "Splendida.+"]
+leanOptions = { warningAsError = true }
 
 [[lean_exe]]
 name = "splendida-lean"

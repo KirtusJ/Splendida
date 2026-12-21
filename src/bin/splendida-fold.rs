@@ -8,7 +8,49 @@ use std::{
     process::ExitCode,
 };
 
+fn contraction(generate: bool) -> io::Result<u8> {
+    use fold::runs::{self, Contraction};
+    use std::io::IsTerminal;
+    let mut args = std::env::args_os().skip(2);
+    let (Some(file), None) = (args.next(), args.next()) else {
+        return Ok(3);
+    };
+    if (generate && io::stdout().is_terminal()) || (!generate && io::stdin().is_terminal()) {
+        return Ok(3);
+    }
+    let data = io_fold::snapshot(std::path::Path::new(&file), fold::MAX_TABLE)?;
+    let verdict = if generate {
+        runs::minimum(&data).map(Some)
+    } else {
+        let marked = io_fold::evidence(256)?;
+        Contraction::derive(&data, &marked).map(|_| None)
+    };
+    match verdict {
+        Ok(Some(selection)) => {
+            io_fold::send(selection.special())?;
+            Ok(0)
+        }
+        Ok(None) => Ok(0),
+        Err(e) => {
+            writeln!(io::stderr().lock(), "FT01 {e:?}")?;
+            Ok(if matches!(e, runs::Error::Pair { .. }) {
+                1
+            } else {
+                2
+            })
+        }
+    }
+}
 fn run() -> io::Result<u8> {
+    match std::env::args_os()
+        .nth(1)
+        .as_deref()
+        .and_then(|n| n.to_str())
+    {
+        Some("protect") => return contraction(true),
+        Some("contract") => return contraction(false),
+        _ => {}
+    }
     let Request {
         profile,
         abi,

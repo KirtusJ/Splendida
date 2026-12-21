@@ -1,0 +1,59 @@
+name: Lean proofs and kernel replays
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEAN_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install the pinned Lean release
+        run: |
+          set -euo pipefail
+          test "$(cat proof/lean/lean-toolchain)" = leanprover/lean4:v4.19.0
+          cd "$RUNNER_TEMP"
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 240 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst
+          echo "6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe  lean.tar.zst" | sha256sum --check --strict
+          tar --zstd -xf lean.tar.zst
+          echo "$RUNNER_TEMP/lean-4.19.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Build every module
+        working-directory: proof/lean
+        run: |
+          set -euo pipefail
+          lake build
+          lake build sweep
+      - name: Audit axioms and check the Lean tests
+        working-directory: proof/lean
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true --run tests/Axioms.lean
+          python3 -IBSO tests/axioms.py
+          # Entrypoints define competing main functions. Check separately.
+          git ls-files -z -- '*.lean' > "$RUNNER_TEMP/lean-files"
+          test -s "$RUNNER_TEMP/lean-files"
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              Splendida.lean|Splendida/*|tests/Axioms.lean) continue ;;
+            esac
+            echo "$f"
+            lake env lean -DwarningAsError=true -s 64000 "$f"
+          done < "$RUNNER_TEMP/lean-files"
+      - name: Replay literal claims through the kernel
+        run: |
+          set -euo pipefail
+          cargo build --release --offline --locked
+          b=target/release
+          python3 -IBSO tests/fixture.py --exe proof/lean/.lake/build/bin/splendida-lean
+          python3 -IBSO tests/fixture.py --kernel
+          python3 -IBSO tests/threshold_replay.py
+          python3 -IBSO tests/observation_replay.py
+          python3 -IBSO tests/index_replay.py
+          python3 -IBSO tests/state_replay.py "$b/splendida-states" --kernel
+          python3 -IBSO tests/packed_replay.py "$b/splendida-packed" --kernel
+          python3 -IBSO tests/grouped_replay.py "$b/splendida-grouped" --kernel
+          python3 -IBSO tests/cascade_replay.py "$b/splendida-cascade" --observe "$b/splendida-observe" --kernel

@@ -1,5 +1,25 @@
 # Independent Lean route
 
+## Coverage and trusted inputs
+
+`lake build` with the pinned [Lean version](lean-toolchain) builds the root library, all submodules and the executable. The [separate proof workflow](../../.github/workflows/lean.yml) builds the sweep tool too, checks standalone entrypoints and tests independently, and replays literal claims. The [standalone workflow](../../.github/workflows/check.yml) builds the Rust tools from a copy without the proof directory.
+
+Run from this directory after a clean checkout.
+
+```sh
+lake build
+lake env lean -DwarningAsError=true --run tests/Axioms.lean
+python3 -IBSO tests/axioms.py
+```
+
+The [audit](tests/Axioms.lean) enumerates the root and recursively discovers the library files in `Splendida/`. For each module it checks dependencies of the constant entries marked safe in the imported environment. Unsafe roots are counted separately. The collector follows dependencies without any name exemptions, using the [Lean 4.19 implementation](https://github.com/leanprover/lean4/blob/v4.19.0/src/Lean/Util/CollectAxioms.lean). The allowed axioms are `propext`, `Classical.choice` and `Quot.sound`. The interpreter, environment and build products are trusted. Use a clean build to avoid stale objects. This audit is scoped to library roots. Tests and executable entrypoints are separately elaborated.
+
+The [disposable controls](tests/axioms.py) require a clean fixture to pass and five admitted or extra dependencies to fail for the expected reason. They include an axiom under a compiler-like name, a nested module, an admitted theorem, a native decision and an ordinary additional axiom. Ignoring declarations by spelling can silently omit the first case. Top-level discovery alone misses the second.
+
+The [run contraction proof](Splendida/Runs.lean) reduces a streaming question to adjacent pairs, characterizes admissible symbol classes and proves the mask rule for a 64-bit block. The [standalone implementation](../../docs/contraction.md) works without Lean.
+
+## Other arguments
+
 The optional [event-index proof](Splendida/Seams.lean) covers the ordered write trace, capacity bound, and reconstruction at arbitrary cuts. Run `lake build Splendida.Seams` here to build its prerequisites and inspect the printed axiom dependencies. This argument is separate from the standalone [polynomial receiver](../../docs/order.md), which needs no Lean installation.
 
 For typed byte streams use the [EF01 and SF01 replay](Streaming.md). For either argument register, including proof of refusals, use [literal threshold judgments](Threshold.md). The instructions below cover SP01.

@@ -6,7 +6,9 @@
 
 # Standalone proof assistance
 
-[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Register constants](docs/register.md) · [Immutable lookup](docs/packed.md) · [Grouped loops](docs/grouped.md) · [Cascade composition](docs/cascade.md) · [Event locations](docs/events.md) · [Minimum control](docs/states.md) · [Switching implementations](docs/stream.md) · [Exact state handoff](docs/handoff.md) · [Indexed replay](docs/indexed.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
+A byte counter can get every immediate event right and still give a wrong answer. In the input `0D 0D 0A`, one implementation forgets the second carriage return. It reports zero pairs. The correct answer is one.
+
+[Reproduce the lost carry](docs/fold.md#run-the-example) · [Find the shortest protection list](docs/contraction.md) · [Check an inequality](docs/order.md)
 
 Splendida checks specific mathematical and machine-program claims against requirements chosen by the receiver. It works offline without Lean. A claim can have sound supplied evidence even when search cannot discover it.
 
@@ -24,6 +26,8 @@ A separate [experimental library rule](docs/invariant.md) checks finite inductiv
 The experimental [two-convention rule](docs/threshold.md) compares complete Windows x64 and System V functions with a caller-selected predicate. It is a library interface. SP01 files retain their original System V interpretation.
 
 ## Choose a claim
+
+[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Register constants](docs/register.md) · [Immutable lookup](docs/packed.md) · [Grouped loops](docs/grouped.md) · [Cascade composition](docs/cascade.md) · [Event locations](docs/events.md) · [Minimum control](docs/states.md) · [Switching implementations](docs/stream.md) · [Exact state handoff](docs/handoff.md) · [Indexed replay](docs/indexed.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
 
 | Question | Evidence to request |
 |---|---|

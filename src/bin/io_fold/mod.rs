@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-fn snapshot(path: &Path, max: usize) -> io::Result<Vec<u8>> {
+pub(super) fn snapshot(path: &Path, max: usize) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
     let file = File::open(path)?;
     if !file.metadata()?.is_file() {
