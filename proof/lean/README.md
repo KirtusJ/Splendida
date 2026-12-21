@@ -2,7 +2,7 @@
 
 For typed byte streams use the [EF01 and SF01 replay](Streaming.md). For either argument register, including proof of refusals, use [literal threshold judgments](Threshold.md). The instructions below cover SP01.
 
-The [four-argument counter replay](../../docs/packed.md) couples literal code to an independently selected policy and a separately supplied lookup array.
+The [four-argument counter replay](../../docs/packed.md) couples literal code to an independently selected policy and a separately supplied lookup array. [Grouped replay](../../docs/grouped.md#kernel-route) transfers this claim to a bounded block under the same P64 policy.
 
 For lower bounds on the number of retained control states, see [SL01 and the feedback theorem](../../docs/states.md). The literal replay of a lower bound is independent of any native instruction check.
 

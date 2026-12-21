@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod fold;
+pub mod grouped;
 pub mod invariant;
 pub mod packed;
 pub mod sp01;

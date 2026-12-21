@@ -41,3 +41,6 @@ jobs:
           packed="$RUNNER_TEMP/core/target/release/splendida-packed"
           if [[ "$RUNNER_OS" == Windows ]]; then packed="$packed.exe"; fi
           python -IBSO tests/packed_replay.py "$packed"
+          groups="$RUNNER_TEMP/core/target/release/splendida-grouped"
+          if [[ "$RUNNER_OS" == Windows ]]; then groups="$groups.exe"; fi
+          python -IBSO tests/grouped_replay.py "$groups"

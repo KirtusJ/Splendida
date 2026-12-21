@@ -170,18 +170,7 @@ fn recognizes(layout: Layout, abi: Abi, code: &[u8]) -> bool {
     }
 }
 
-/// Check code before policy before storage. Decode independently of the
-/// producer, in input-byte order. Entries outside the policy are checked too.
-pub fn check<'a>(
-    layout: Layout,
-    abi: Abi,
-    policy: &'a [u8],
-    image: &'a [u8],
-    data: &'a [u8],
-) -> Result<Checked<'a>, Error> {
-    if image.len() > MAX_IMAGE || !recognizes(layout, abi, image) {
-        return Err(Error::Code);
-    }
+pub(crate) fn agrees(layout: Layout, policy: &[u8], data: &[u8]) -> Result<(), Error> {
     let table = parse(policy)?;
     if data.len() != layout.bytes() {
         return Err(Error::Layout);
@@ -232,6 +221,22 @@ pub fn check<'a>(
             }
         }
     }
+    Ok(())
+}
+
+/// Check code before policy before storage. Decode independently of the
+/// producer, in input-byte order. Entries outside the policy are checked too.
+pub fn check<'a>(
+    layout: Layout,
+    abi: Abi,
+    policy: &'a [u8],
+    image: &'a [u8],
+    data: &'a [u8],
+) -> Result<Checked<'a>, Error> {
+    if image.len() > MAX_IMAGE || !recognizes(layout, abi, image) {
+        return Err(Error::Code);
+    }
+    agrees(layout, policy, data)?;
     Ok(Checked {
         abi,
         layout,
