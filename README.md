@@ -25,10 +25,10 @@ The experimental [two-convention rule](docs/threshold.md) compares complete Wind
 | Does a one-argument function return the intended Boolean? | [A bound and the original System V bytes](docs/interface.md), or [a register selected by the caller](docs/threshold.md) |
 | Why was the claim refused? | [Literal kernel replay of a grammar exclusion, different convention or least disagreement](proof/lean/Threshold.md) |
 | Will a streaming function preserve the specified state at every split? | [A state representation and an exact transition table](docs/fold.md) |
-| Do two streaming programs give the same total on every input from a specified seed? | [A relation or a shortest separating word](docs/observation.md) |
+| Does a function agree with a transition table on every count starting at state zero? | [A relation or a separating word](docs/observation.md) |
 | Does a predicate survive every listed transition? | [Finite closure and explicit state equality](docs/invariant.md) |
 
-For example, two programs may always report the same count but use incompatible carry bytes. Count agreement is insufficient to replace one implementation in the middle of a stream. Use the stronger representation check when a consumer needs that state.
+For example, two programs may always report the same count but use incompatible carry bytes. Count agreement is insufficient to replace one implementation in the middle of a stream. When the state matters, check the representation and require the same map or an explicit translation at the boundary.
 
 ## Build once
 
