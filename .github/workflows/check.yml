@@ -38,3 +38,6 @@ jobs:
           states="$RUNNER_TEMP/core/target/release/splendida-states"
           if [[ "$RUNNER_OS" == Windows ]]; then states="$states.exe"; fi
           python -IBSO tests/state_replay.py "$states"
+          packed="$RUNNER_TEMP/core/target/release/splendida-packed"
+          if [[ "$RUNNER_OS" == Windows ]]; then packed="$packed.exe"; fi
+          python -IBSO tests/packed_replay.py "$packed"

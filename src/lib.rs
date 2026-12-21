@@ -5,6 +5,7 @@
 
 pub mod fold;
 pub mod invariant;
+pub mod packed;
 pub mod sp01;
 pub mod states;
 pub mod threshold;
