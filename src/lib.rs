@@ -3,6 +3,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod fold;
 pub mod invariant;
 pub mod sp01;
 pub mod threshold;

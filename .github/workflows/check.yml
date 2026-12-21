@@ -1,4 +1,4 @@
-name: Standalone SP01
+name: Standalone proof tools
 on: [push, pull_request]
 permissions:
   contents: read
@@ -28,3 +28,6 @@ jobs:
           exe="$RUNNER_TEMP/core/target/release/splendida"
           if [[ "$RUNNER_OS" == Windows ]]; then exe="$exe.exe"; fi
           python -IBSO tests/fixture.py --exe "$exe"
+          fold="$RUNNER_TEMP/core/target/release/splendida-fold"
+          if [[ "$RUNNER_OS" == Windows ]]; then fold="$fold.exe"; fi
+          python -IBSO tests/fold_cli.py "$fold"

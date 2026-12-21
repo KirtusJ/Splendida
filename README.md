@@ -6,9 +6,13 @@
 
 # Proof assistance for binary programs
 
+[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Finite invariants](docs/invariant.md)
+
 Splendida is a standalone proof assistant for bounded binary program claims. The first profile checks [Emperor x86-64](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64) unsigned predicates. It either constructs a proof under the profile's rules, finds the smallest input that contradicts the requirement, or reports that the source is outside the supported language.
 
 [Binary interface](docs/interface.md) · [Proof method](docs/method.md) · [Optional Lean replay](proof/lean/README.md) · [Evidence and limits](review/results.md)
+
+The [stream receiver](docs/fold.md) can find and verify a one-byte representation per state for a bounded native traversal. Its CRLF examples include two working implementations and a well-typed program that loses a pair across a boundary.
 
 A separate [experimental library rule](docs/invariant.md) checks finite inductive invariants. An application supplies the state type and the possible steps. The [finite comparison](review/closure-results.md) covers all four-state systems with up to two successors per state. The rule is independent of the SP01 file format.
 
