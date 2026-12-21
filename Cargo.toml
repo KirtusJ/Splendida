@@ -1,0 +1,15 @@
+[package]
+name = "splendida"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Standalone proof assistance for Emperor binary programs"
+repository = "https://github.com/KirtusJ/Splendida"
+publish = false
+
+[profile.release]
+opt-level = "s"
+codegen-units = 1
+strip = true
+panic = "abort"
+overflow-checks = true
