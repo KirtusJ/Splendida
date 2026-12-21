@@ -1,5 +1,7 @@
 # Independent Lean route
 
+For typed byte streams use the [EF01 and SF01 replay](Streaming.md). The instructions below cover SP01.
+
 For the separate finite-state rule see [Invariant.lean](Splendida/Invariant.lean) and [its tests](../../review/closure-results.md). The SP01 replay described here does not use that rule.
 
 This optional project uses Lean 4.19.0. It lives outside the standalone build. Use a trusted checkout and freshly built dependencies. From this directory run
