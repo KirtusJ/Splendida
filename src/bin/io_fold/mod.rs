@@ -1,4 +1,4 @@
-use splendida::fold::{Abi, MAX_IMAGE, MAX_TABLE};
+use splendida::fold::{Abi, Profile, MAX_TABLE};
 use std::{
     env,
     fs::File,
@@ -17,6 +17,7 @@ fn snapshot(path: &Path, max: usize) -> io::Result<Vec<u8>> {
 }
 
 pub struct Request {
+    pub profile: Profile,
     pub abi: Abi,
     pub image: Vec<u8>,
     pub table: Vec<u8>,
@@ -24,14 +25,21 @@ pub struct Request {
 }
 
 /// Read the two receiver inputs once. Programs supplied here remain data.
-pub fn request(verb: &str) -> io::Result<Request> {
+pub fn request(verb: &str, allow_register: bool) -> io::Result<Request> {
     let mut args = env::args_os().skip(1);
     let generate = match args.next().as_deref().and_then(|s| s.to_str()) {
         Some(v) if v == verb => true,
         Some("check") => false,
         _ => return Err(io::ErrorKind::InvalidInput.into()),
     };
-    let abi = match args.next().as_deref().and_then(|s| s.to_str()) {
+    let mut target = args.next();
+    let profile = if allow_register && target.as_deref() == Some(std::ffi::OsStr::new("er01")) {
+        target = args.next();
+        Profile::Er01
+    } else {
+        Profile::Ef01
+    };
+    let abi = match target.as_deref().and_then(|s| s.to_str()) {
         Some("sysv") => Abi::SystemV,
         Some("windows") => Abi::Windows,
         _ => return Err(io::ErrorKind::InvalidInput.into()),
@@ -43,8 +51,9 @@ pub fn request(verb: &str) -> io::Result<Request> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let table = snapshot(Path::new(&table), MAX_TABLE)?;
-    let image = snapshot(Path::new(&image), MAX_IMAGE)?;
+    let image = snapshot(Path::new(&image), profile.image_bound())?;
     Ok(Request {
+        profile,
         abi,
         image,
         table,

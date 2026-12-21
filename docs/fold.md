@@ -2,6 +2,8 @@
 
 Splendida can construct and verify an **SF01** certificate for an [Emperor EF01 byte traversal](https://github.com/KirtusJ/Emperor/tree/c74235b18d626331f885e25042debe95b1532e07/languages/x86-64/fold). A receiver defines the desired transitions and chooses the ABI. Splendida looks for a byte encoding of the abstract states, then checks every input byte in every state. The standalone receiver handles data only. It never loads machine code.
 
+For the alternate countdown frame and packed classifier, select [ER01](register.md). The EF01 commands below keep their original acceptance rules.
+
 ## Run the example
 
 Use Rust with Cargo, a POSIX shell and the root of this repository. No third-party crates or Lean installation are required. Use byte-preserving redirection. On Windows the command name may end in `.exe`.

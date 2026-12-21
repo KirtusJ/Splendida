@@ -10,16 +10,17 @@ use std::{
 
 fn run() -> io::Result<u8> {
     let Request {
+        profile,
         abi,
         image,
         table,
         generate,
-    } = io_fold::request("prove")?;
+    } = io_fold::request("prove", true)?;
     let result = if generate {
-        fold::prove(abi, &image, &table).map(Some)
+        fold::prove_profile(profile, abi, &image, &table).map(Some)
     } else {
         let input = io_fold::evidence(MAX_CERTIFICATE)?;
-        fold::check(abi, &image, &table, &input).map(|_| None)
+        fold::check_profile(profile, abi, &image, &table, &input).map(|_| None)
     };
     match result {
         Ok(Some(cert)) => {

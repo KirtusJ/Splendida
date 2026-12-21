@@ -10,11 +10,15 @@ use std::{
 
 fn run() -> io::Result<u8> {
     let Request {
+        profile,
         abi,
         image,
         table,
         generate,
-    } = io_fold::request("compare")?;
+    } = io_fold::request("compare", false)?;
+    if profile != splendida::fold::Profile::Ef01 {
+        return Ok(3);
+    }
     let result = if generate {
         match observe::compare(abi, &image, &table) {
             Ok(evidence) => {

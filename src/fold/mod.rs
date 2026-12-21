@@ -1,4 +1,4 @@
-//! Proof assistance for EF01. The receiver owns both the ABI and table.
+//! Proof assistance for EF01 and explicitly selected ER01. The receiver owns both the ABI and table.
 //!
 //! A certificate supplies the byte representation of each state. It carries
 //! no authority. Verification recomputes every step on the exact inputs.
@@ -9,10 +9,43 @@ mod search;
 pub mod stream;
 mod table;
 
-pub use search::prove;
+pub use search::{prove, prove_profile};
 pub use table::Table;
 
+/// Bound for the default EF01 checker.
 pub const MAX_IMAGE: usize = 154;
+pub const MAX_REGISTER_IMAGE: usize = 234;
+
+/// The caller selects a grammar up front. No fallback after a failed check.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Profile {
+    Ef01,
+    Er01,
+}
+
+impl Profile {
+    pub fn image_bound(self) -> usize {
+        match self {
+            Self::Ef01 => MAX_IMAGE,
+            Self::Er01 => MAX_REGISTER_IMAGE,
+        }
+    }
+    fn body(self, abi: Abi, image: &[u8]) -> Result<&[u8], Error> {
+        if image.len() > self.image_bound() {
+            return Err(Error::Code);
+        }
+        match self {
+            Self::Ef01 => native::body(abi, image),
+            Self::Er01 => native::er::body(abi, image),
+        }
+    }
+    fn row(self, code: &[u8], seed: u8) -> Result<[Transition; 256], Error> {
+        match self {
+            Self::Ef01 => native::row(code, seed),
+            Self::Er01 => native::evaluate::<true>(code, seed),
+        }
+    }
+}
 pub const MAX_TABLE: usize = 5 + 3 * 256 * 256;
 pub const MAX_CERTIFICATE: usize = 6 + 256;
 
@@ -77,6 +110,7 @@ impl Certificate {
 /// success for a different ABI, program, table or map.
 #[derive(Debug)]
 pub struct Checked<'a> {
+    profile: Profile,
     abi: Abi,
     image: &'a [u8],
     table: &'a [u8],
@@ -84,6 +118,9 @@ pub struct Checked<'a> {
 }
 
 impl<'a> Checked<'a> {
+    pub fn profile(&self) -> Profile {
+        self.profile
+    }
     pub fn abi(&self) -> Abi {
         self.abi
     }
@@ -132,13 +169,24 @@ pub fn check<'a>(
     table: &'a [u8],
     proof: &'a [u8],
 ) -> Result<Checked<'a>, Error> {
+    check_profile(Profile::Ef01, abi, image, table, proof)
+}
+
+/// Verify an exact byte image and all table rows under one chosen profile.
+pub fn check_profile<'a>(
+    profile: Profile,
+    abi: Abi,
+    image: &'a [u8],
+    table: &'a [u8],
+    proof: &'a [u8],
+) -> Result<Checked<'a>, Error> {
     let spec = Table::parse(table)?;
     let map = representation(abi, spec.states(), proof)?;
-    let code = native::body(abi, image)?;
+    let code = profile.body(abi, image)?;
     for (s, &seed) in map.iter().enumerate() {
         let state = s as u8;
         let claimed = spec.row(state).ok_or(Error::Table)?;
-        let computed = native::row(code, seed)?;
+        let computed = profile.row(code, seed)?;
         for (i, (tr, actual)) in claimed.into_iter().zip(computed).enumerate() {
             let expected = Transition {
                 next: map[usize::from(tr.next)],
@@ -155,6 +203,7 @@ pub fn check<'a>(
         }
     }
     Ok(Checked {
+        profile,
         abi,
         image,
         table,

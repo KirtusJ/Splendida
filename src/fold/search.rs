@@ -1,10 +1,19 @@
 //! Untrusted assistance. Derive the only possible zero-anchored map on
 //! reachable states. The public checker does not call this module.
-use super::{check, native, Abi, Certificate, Error, Table, Transition, MAX_CERTIFICATE};
+use super::{check_profile, Abi, Certificate, Error, Profile, Table, Transition, MAX_CERTIFICATE};
 
 pub fn prove(abi: Abi, image: &[u8], table: &[u8]) -> Result<Certificate, Error> {
+    prove_profile(Profile::Ef01, abi, image, table)
+}
+
+pub fn prove_profile(
+    profile: Profile,
+    abi: Abi,
+    image: &[u8],
+    table: &[u8],
+) -> Result<Certificate, Error> {
     let spec = Table::parse(table)?;
-    let code = native::body(abi, image)?;
+    let code = profile.body(abi, image)?;
     let mut queue = [0; 256];
     let (mut front, mut end) = (0, 1);
     let mut known = [None; 256];
@@ -16,7 +25,7 @@ pub fn prove(abi: Abi, image: &[u8], table: &[u8]) -> Result<Certificate, Error>
         front += 1;
         let seed = known[usize::from(state)].ok_or(Error::Certificate)?;
         let row = spec.row(state).ok_or(Error::Table)?;
-        let results = native::row(code, seed)?;
+        let results = profile.row(code, seed)?;
         for (i, (tr, actual)) in row.into_iter().zip(results).enumerate() {
             let byte = i as u8;
             let slot = &mut known[usize::from(tr.next)];
@@ -68,6 +77,6 @@ pub fn prove(abi: Abi, image: &[u8], table: &[u8]) -> Result<Certificate, Error>
         bytes,
         len: 6 + spec.states(),
     };
-    check(abi, image, table, result.as_bytes())?;
+    check_profile(profile, abi, image, table, result.as_bytes())?;
     Ok(result)
 }

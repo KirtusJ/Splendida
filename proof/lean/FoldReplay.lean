@@ -1,5 +1,6 @@
 import Lean
 import Splendida.CheckedRun
+import Splendida.RegisterProof
 import Splendida.Observation
 
 /- Construct a theorem for three inert byte snapshots. The evaluator is
@@ -9,15 +10,21 @@ open Lean Splendida
 
 private inductive Mode where
   | full
+  | register
   | equal
   | different
 
 private def Mode.limit : Mode → Nat
-  | .full => 22
+  | .full | .register => 22
   | .equal => 40
   | .different => 37
 
+private def Mode.imageLimit : Mode → Nat
+  | .register => 234
+  | _ => 154
+
 private def Mode.tag : Mode → UInt8
+  | .register => 0x56   -- SV01
   | .full => 0x52       -- SR01
   | .equal => 0x51      -- SQ01
   | .different => 0x58  -- SX01
@@ -25,6 +32,7 @@ private def Mode.tag : Mode → UInt8
 private def Mode.accepts : Mode → Traverse.Abi → Traverse.Bytes →
     Traverse.Bytes → Traverse.Bytes → Bool
   | .full => Representation.check
+  | .register => RegisterProof.check
   | .equal => Observation.check .equal
   | .different => Observation.check .different
 
@@ -34,6 +42,7 @@ private def kernel (mode : Mode) (env : Environment) (a : Traverse.Abi) (image t
     | .sysv => mkConst ``Traverse.Abi.sysv
   let common := #[abi, toExpr image, toExpr table, toExpr cert]
   let (claim, sound, args) := match mode with
+    | .register => (``RegisterProof.Claim, ``RegisterProof.sound, common)
     | .full => (``CheckedRun.Claim, ``CheckedRun.sound, common)
     | .equal => (``Observation.Claim, ``Observation.sound,
         #[mkConst ``Observation.Verdict.equal] ++ common)
@@ -68,6 +77,7 @@ private def snapshot (path : System.FilePath) (limit : Nat) : IO ByteArray := do
 def main (args : List String) : IO UInt32 := do
   let (mode, rest) ← match args with
     | [_,_,_] => pure (Mode.full, args)
+    | "er01" :: rest => pure (Mode.register, rest)
     | "counts" :: rest => pure (Mode.equal, rest)
     | "witness" :: rest => pure (Mode.different, rest)
     | _ => return 3
@@ -81,11 +91,11 @@ def main (args : List String) : IO UInt32 := do
     let output ← IO.getStdout
     if (← input.isTty) || (← output.isTty) then return (3 : UInt32)
     let table ← snapshot tablePath 1024
-    let image ← snapshot imagePath 154
+    let image ← snapshot imagePath mode.imageLimit
     let cert ← receive input.read mode.limit
     -- This replay driver limits proof size and recursion depth. The Rust
     -- checker and the formal statement have a larger, distinct domain.
-    if table.size > 1024 || image.size > 154 || cert.size > mode.limit ||
+    if table.size > 1024 || image.size > mode.imageLimit || cert.size > mode.limit ||
         table.size < 5 || table[4]! ≥ 16 then return (2 : UInt32)
     let i := image.data.toList
     let t := table.data.toList
@@ -93,7 +103,7 @@ def main (args : List String) : IO UInt32 := do
     if !mode.accepts abi i t c then return (1 : UInt32)
     initSearchPath (← findSysroot)
     let env ← importModules #[{module := `Splendida.CheckedRun},
-      {module := `Splendida.Observation}] {} 0
+      {module := `Splendida.RegisterProof}, {module := `Splendida.Observation}] {} 0
     if !kernel mode env abi i t c then return (1 : UInt32)
     let tag : UInt8 := if abi = .sysv then 1 else 2
     let header := ByteArray.mk #[0x53,mode.tag,0x30,0x31,tag,image.size.toUInt8,

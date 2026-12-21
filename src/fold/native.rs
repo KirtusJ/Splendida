@@ -1,10 +1,11 @@
-//! Independent row interpreter for EF01. Decode from the supplied bytes for
+//! Independent row interpreter for EF01 and opt-in ER01. Decode from the supplied bytes for
 //! each state. Compute all 256 columns together. Every invocation also checks
 //! the static obligations, including reads that happen to give constant results.
 //!
 //! The scope here is a small mathematical instruction model. This is not a
 //! generic instruction decoder, verifier of call sites or executable loader.
 
+pub(super) mod er;
 use super::{Abi, Error, Transition};
 
 const ZERO: [u8; 256] = [0; 256];
@@ -87,11 +88,24 @@ pub(super) fn body(abi: Abi, image: &[u8]) -> Result<&[u8], Error> {
     Ok(ops)
 }
 
-pub(super) fn row(mut code: &[u8], seed: u8) -> Result<[Transition; 256], Error> {
+pub(super) fn row(code: &[u8], seed: u8) -> Result<[Transition; 256], Error> {
+    evaluate::<false>(code, seed)
+}
+
+pub(super) fn evaluate<const EXTENDED: bool>(
+    mut code: &[u8],
+    seed: u8,
+) -> Result<[Transition; 256], Error> {
     use Range::{Bit, Byte};
     let mut r = Registers::at(seed);
     let mut event = None;
-    while let [prefix, op, m, tail @ ..] = code {
+    while code.len() >= 3 {
+        if EXTENDED && er::extend(&mut code, &mut r)? {
+            continue;
+        }
+        let [prefix, op, m, tail @ ..] = code else {
+            return Err(NO);
+        };
         let (x, g) = fields(*m)?;
         code = tail;
         match (*prefix, *op) {

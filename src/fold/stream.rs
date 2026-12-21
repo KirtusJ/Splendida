@@ -30,7 +30,7 @@
 //! }
 //! ```
 
-use super::{Abi, Checked, Table};
+use super::{Abi, Checked, Profile, Table};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Failure {
@@ -51,6 +51,7 @@ pub enum Failure {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Request<'a> {
+    pub profile: Profile,
     pub abi: Abi,
     pub image: &'a [u8],
     pub seed: u8,
@@ -119,6 +120,7 @@ impl<'a> Reports<'a> {
         let end = at.checked_add(u64::from(len)).ok_or(Failure::Length)?;
         let seed = code.encode(self.state()).ok_or(Failure::InvalidModel)?;
         let word = report(Request {
+            profile: code.profile(),
             abi: code.abi(),
             image: code.image(),
             seed,
