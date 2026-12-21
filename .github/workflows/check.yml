@@ -35,3 +35,6 @@ jobs:
           observe="$RUNNER_TEMP/core/target/release/splendida-observe"
           if [[ "$RUNNER_OS" == Windows ]]; then observe="$observe.exe"; fi
           python -IBSO tests/observe_cli.py "$observe"
+          states="$RUNNER_TEMP/core/target/release/splendida-states"
+          if [[ "$RUNNER_OS" == Windows ]]; then states="$states.exe"; fi
+          python -IBSO tests/state_replay.py "$states"

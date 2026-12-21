@@ -6,7 +6,7 @@
 
 # Proof assistance for binary programs
 
-[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Register constants](docs/register.md) · [Switching implementations](docs/stream.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
+[Unsigned predicates](docs/threshold.md) · [Stateful byte streams](docs/fold.md) · [Register constants](docs/register.md) · [Minimum control](docs/states.md) · [Switching implementations](docs/stream.md) · [Equality and separating inputs](docs/observation.md) · [Finite invariants](docs/invariant.md)
 
 Splendida is a standalone proof assistant for bounded binary program claims. The first profile checks [Emperor x86-64](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64) unsigned predicates. It either constructs a proof under the profile's rules, finds the smallest input that contradicts the requirement, or reports that the source is outside the supported language.
 
@@ -26,6 +26,7 @@ The experimental [two-convention rule](docs/threshold.md) compares complete Wind
 | Why was the claim refused? | [Literal kernel replay of a grammar exclusion, different convention or least disagreement](proof/lean/Threshold.md) |
 | Will a streaming function preserve the specified state at every split? | [A state representation and an exact transition table](docs/fold.md) |
 | Does a function agree with a transition table on every count starting at state zero? | [A relation or a separating word](docs/observation.md) |
+| How much state must an exact counter retain even when it can inspect its total and position? | [A lower bound or an exact minimum](docs/states.md) |
 | Does a predicate survive every listed transition? | [Finite closure and explicit state equality](docs/invariant.md) |
 
 For example, two programs may always report the same count but use incompatible carry bytes. Count agreement is insufficient to replace one implementation in the middle of a stream. When the state matters, check the representation and require the same map or an explicit translation at the boundary.
