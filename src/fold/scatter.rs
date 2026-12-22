@@ -159,7 +159,10 @@ impl<'a> Checked<'a> {
         after: &[u32],
         word: u64,
     ) -> Result<Observed, Error> {
-        if before.len() != after.len() || u32::try_from(input.len()).is_err() {
+        if before.len() != after.len()
+            || u32::try_from(before.len()).is_err()
+            || u32::try_from(input.len()).is_err()
+        {
             return Err(Error::Length);
         }
         self.source.encode(state).ok_or(Error::State)?;

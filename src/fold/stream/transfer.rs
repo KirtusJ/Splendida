@@ -118,9 +118,15 @@ impl<'t> Waiting<'t> {
         if self.offset != at {
             return Err(Failure::Position);
         }
+        // An early resolution may leave a long, untouched tail. Inspect
+        // at most one byte past the last representable offset, then
+        // reconstruct the tail from the original input.
+        let cap = usize::try_from(u64::MAX - at)
+            .unwrap_or(usize::MAX)
+            .saturating_add(1);
         let p = self
             .choices
-            .advance(input)
+            .advance(&input[..input.len().min(cap)])
             .map_err(|_| Failure::InvalidModel)?;
         let add = |prior: u64, n: usize| {
             prior
@@ -134,7 +140,7 @@ impl<'t> Waiting<'t> {
                 add(at, p.consumed)?,
                 add(self.events, p.events)?,
             )?,
-            p.rest,
+            &input[p.consumed..],
         ))
     }
 }
