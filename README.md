@@ -13,6 +13,7 @@ A byte counter can get every immediate event right and still give a wrong answer
 Splendida checks specific mathematical and machine-program claims against requirements chosen by the receiver. It works offline without Lean. A claim can have sound supplied evidence even when search cannot discover it.
 
 - [Exact arithmetic](docs/order.md) covers bounded polynomial reasoning over integers and reals, with checked counterexamples and parallel batch replay. [Research examples](examples/order/README.md) include both successful searches and unresolved cases. See [batch costs and limits](review/order-fast.md).
+- [First-fault detection](docs/first-fault.md) proves when a reader can skip the rest of a record without changing the count or final state. The [width model](docs/register-width.md) and [fenced replay](docs/fenced-replay.md) explain how much of the native image is covered.
 - [Word parity](docs/parity.md) binds a three-state counter to its policy and summarizes 64-byte blocks in portable Rust. The [word proof](proof/lean/Splendida/Parity.lean) checks the count and the outgoing state under explicit mask assumptions.
 - [Event indexing](docs/scatter.md) checks a bounded write schedule against a previously verified byte counter. A separate rule determines when workers can recover the correct state from one preceding byte.
 

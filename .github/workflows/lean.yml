@@ -56,4 +56,5 @@ jobs:
           python3 -IBSO tests/state_replay.py "$b/splendida-states" --kernel
           python3 -IBSO tests/packed_replay.py "$b/splendida-packed" --kernel
           python3 -IBSO tests/grouped_replay.py "$b/splendida-grouped" --kernel
+          python3 -IBSO proof/lean/tests/fenced_replay.py "$b/splendida-packed" "$b/splendida-grouped"
           python3 -IBSO tests/cascade_replay.py "$b/splendida-cascade" --observe "$b/splendida-observe" --kernel

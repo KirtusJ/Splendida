@@ -21,6 +21,8 @@ def test():
     for case, content, expected in CONTROLS:
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
+            # elan resolves the active toolchain from the child working directory.
+            (root / "lean-toolchain").write_bytes((DRIVER.parents[1] / "lean-toolchain").read_bytes())
             env = os.environ.copy()
             # Never import an existing Splendida.olean into the control.
             env["LEAN_PATH"] = str(root)
