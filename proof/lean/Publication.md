@@ -10,7 +10,15 @@ Run these commands from `proof/lean` with Lean 4.19.0.
 ```sh
 lake build Splendida.Publication Splendida.LinePairs
 lake env lean -DwarningAsError=true -s 64000 tests/Publication.lean
+lake env lean -DwarningAsError=true -s 64000 tests/LivePairs.lean
 ```
+
+[LivePairs](tests/LivePairs.lean) checks a second pair of concrete Windows
+ER01 implementations. The first represents a pending CR by `01` and the
+second by `ff`. Its `any_split` theorem covers every pair of fitting chunks,
+including an empty side. The test checks a well-typed wrong program and a
+raw-state handoff which loses the pair. The companion host compares the
+policy, maps, programs and sample chunks with these literals byte for byte.
 
 ## The interleaving that matters
 

@@ -24,6 +24,11 @@ The [run contraction proof](Splendida/Runs.lean) reduces a streaming question to
 
 ## Traversals and composition
 
+[Publication](Publication.md) models an implementation change while a call is
+pending. [Prefix change](PrefixChange.md) checks a different future policy
+against a retained history. See [the standalone receiver](../../docs/retained.md)
+for the executable checks and the boundary of the correspondence.
+
 [Register width](../../docs/register-width.md), [packed width](../../docs/packed-width.md),
 [fenced variants](../../docs/fenced-replay.md) and [the scatter image](../../docs/scatter-image.md)
 record the arithmetic and layout assumptions. [First fault](../../docs/first-fault.md)
