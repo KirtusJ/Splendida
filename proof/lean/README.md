@@ -25,7 +25,7 @@ The [run contraction proof](Splendida/Runs.lean) reduces a streaming question to
 [Register width](../../docs/register-width.md), [packed width](../../docs/packed-width.md),
 [fenced variants](../../docs/fenced-replay.md) and [the scatter image](../../docs/scatter-image.md)
 record the arithmetic and layout assumptions. [First fault](../../docs/first-fault.md)
-treats stopping early. [Circuit substitution](../../docs/circuit.md) treats
+treats stopping early. [Four columns](../../docs/four-columns.md) encodes a whole family of first-entry counters. [Circuit substitution](../../docs/circuit.md) treats
 ordered observations across many one-byte transitions. [Service](../../docs/grant.md)
 depends on continuous requests and the cursor handoffs. Each claim has
 separate premises and controls.
