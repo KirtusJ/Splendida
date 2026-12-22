@@ -20,6 +20,16 @@ The [prefix parity proof](Splendida/Parity.lean) derives the 64-bit scan algebra
 
 The [run contraction proof](Splendida/Runs.lean) reduces a streaming question to adjacent pairs, characterizes admissible symbol classes and proves the mask rule for a 64-bit block. The [standalone implementation](../../docs/contraction.md) works without Lean.
 
+## Traversals and composition
+
+[Register width](../../docs/register-width.md), [packed width](../../docs/packed-width.md),
+[fenced variants](../../docs/fenced-replay.md) and [the scatter image](../../docs/scatter-image.md)
+record the arithmetic and layout assumptions. [First fault](../../docs/first-fault.md)
+treats stopping early. [Circuit substitution](../../docs/circuit.md) treats
+ordered observations across many one-byte transitions. [Service](../../docs/grant.md)
+depends on continuous requests and the cursor handoffs. Each claim has
+separate premises and controls.
+
 ## Other arguments
 
 The optional [event-index proof](Splendida/Seams.lean) covers the ordered write trace, capacity bound, and reconstruction at arbitrary cuts. Run `lake build Splendida.Seams` here to build its prerequisites and inspect the printed axiom dependencies. This argument is separate from the standalone [polynomial receiver](../../docs/order.md), which needs no Lean installation.

@@ -3,6 +3,7 @@
 //! A certificate supplies the byte representation of each state. It carries
 //! no authority. Verification recomputes every step on the exact inputs.
 //! No operating system, native execution or dynamic allocation is required.
+pub mod circuit;
 pub mod first_fault;
 mod native;
 pub mod observe;

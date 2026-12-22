@@ -14,6 +14,8 @@ Splendida checks specific mathematical and machine-program claims against requir
 
 - [Exact arithmetic](docs/order.md) covers bounded polynomial reasoning over integers and reals, with checked counterexamples and parallel batch replay. [Research examples](examples/order/README.md) include both successful searches and unresolved cases. See [batch costs and limits](review/order-fast.md).
 - [First-fault detection](docs/first-fault.md) proves when a reader can skip the rest of a record without changing the count or final state. The [width model](docs/register-width.md) and [fenced replay](docs/fenced-replay.md) explain how much of the native image is covered.
+- [Circuit substitution](docs/circuit.md) checks that sharing or reordering a transition preserves every connection and reported value. [Three-way service](docs/grant.md) shows how a scheduling guarantee can fail when demand is intermittent.
+- [Packed registers](docs/packed-width.md) and [scatter images](docs/scatter-image.md) cover masked shifts, return words and exact writer branches under stated instruction semantics.
 - [Word parity](docs/parity.md) binds a three-state counter to its policy and summarizes 64-byte blocks in portable Rust. The [word proof](proof/lean/Splendida/Parity.lean) checks the count and the outgoing state under explicit mask assumptions.
 - [Event indexing](docs/scatter.md) checks a bounded write schedule against a previously verified byte counter. A separate rule determines when workers can recover the correct state from one preceding byte.
 
