@@ -1,7 +1,11 @@
-//! Proof assistance for receiver-selected contracts, with no heap or OS calls
-//! in the checker. No submitted byte sequence is loaded as code.
+//! Proof assistance for receiver-selected contracts. The default checker
+//! needs neither a heap nor an OS. The optional shared feature holds host
+//! allocations. No submitted byte sequence is loaded as code.
 #![no_std]
 #![forbid(unsafe_code)]
+
+#[cfg(feature = "shared")]
+extern crate alloc;
 
 pub mod cascade;
 pub mod events;

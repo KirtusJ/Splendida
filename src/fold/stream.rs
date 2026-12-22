@@ -35,9 +35,13 @@ mod indexed;
 mod resident;
 mod transfer;
 use super::{Abi, Checked, Profile, Retained, Table};
+#[cfg(feature = "shared")]
+pub use history::Journal;
 pub use history::{ChangeError, History};
 pub use indexed::{IndexError, Indexed};
 pub use resident::Resident;
+#[cfg(feature = "shared")]
+pub use resident::SharedData;
 pub use transfer::{Landing, Transfer, Waiting};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]

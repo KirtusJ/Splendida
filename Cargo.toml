@@ -8,6 +8,10 @@ repository = "https://github.com/KirtusJ/Splendida"
 publish = false
 default-run = "splendida"
 
+[features]
+# Optional ownership adapters for hosts that already supply reference-counted data.
+shared = []
+
 [profile.release]
 opt-level = "s"
 codegen-units = 1

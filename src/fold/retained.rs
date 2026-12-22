@@ -7,9 +7,14 @@ use super::{check_profile, Abi, Checked, Error, Profile, MAX_REGISTER_IMAGE};
 /// Replacing a map, grammar, ABI or policy requires a fresh check.
 #[derive(Debug)]
 pub struct Retained<'p> {
+    table: &'p [u8],
+    proof: Encoding,
+}
+
+#[derive(Debug, Clone)]
+struct Encoding {
     profile: Profile,
     abi: Abi,
-    table: &'p [u8],
     bytes: [u8; MAX_REGISTER_IMAGE],
     length: usize,
     map: [u8; 256],
@@ -39,13 +44,15 @@ impl<'p> Retained<'p> {
             .ok_or(Error::Certificate)?
             .copy_from_slice(checked.map);
         Ok(Self {
-            profile,
-            abi,
             table,
-            bytes,
-            length,
-            map,
-            states,
+            proof: Encoding {
+                profile,
+                abi,
+                bytes,
+                length,
+                map,
+                states,
+            },
         })
     }
 
@@ -53,13 +60,13 @@ impl<'p> Retained<'p> {
         self.table
     }
     pub fn profile(&self) -> Profile {
-        self.profile
+        self.proof.profile
     }
     pub fn abi(&self) -> Abi {
-        self.abi
+        self.proof.abi
     }
     pub fn image(&self) -> &[u8] {
-        &self.bytes[..self.length]
+        &self.proof.bytes[..self.proof.length]
     }
 
     /// Transport the original result along byte equality, including length.
@@ -72,7 +79,7 @@ impl<'p> Retained<'p> {
         abi: Abi,
         image: &'a [u8],
     ) -> Result<Checked<'a>, Error> {
-        if self.profile != profile || self.abi != abi || self.image() != image {
+        if self.profile() != profile || self.abi() != abi || self.image() != image {
             return Err(Error::Code);
         }
         Ok(Checked {
@@ -80,7 +87,41 @@ impl<'p> Retained<'p> {
             abi,
             image,
             table: self.table,
-            map: &self.map[..self.states],
+            map: &self.proof.map[..self.proof.states],
         })
+    }
+}
+
+/// The same evidence with an immutable host-owned policy. The supplied
+/// allocation becomes the sole source of policy bytes for every view.
+#[cfg(feature = "shared")]
+#[derive(Debug)]
+pub struct SharedCode {
+    table: alloc::sync::Arc<[u8]>,
+    proof: Encoding,
+}
+
+#[cfg(feature = "shared")]
+impl SharedCode {
+    pub fn check(
+        profile: Profile,
+        abi: Abi,
+        image: &[u8],
+        table: alloc::sync::Arc<[u8]>,
+        certificate: &[u8],
+    ) -> Result<Self, Error> {
+        let proof = Retained::check(profile, abi, image, &table, certificate)?.proof;
+        Ok(Self { table, proof })
+    }
+
+    pub fn view(&self) -> Retained<'_> {
+        Retained {
+            table: &self.table,
+            proof: self.proof.clone(),
+        }
+    }
+
+    pub(super) fn policy(&self) -> &alloc::sync::Arc<[u8]> {
+        &self.table
     }
 }

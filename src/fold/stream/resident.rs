@@ -11,6 +11,34 @@ pub struct Resident<'p> {
     cells: &'p [u16],
 }
 
+/// Dense evidence backed by immutable buffers supplied by the host.
+#[cfg(feature = "shared")]
+#[derive(Debug)]
+pub struct SharedData {
+    table: alloc::sync::Arc<[u8]>,
+    cells: alloc::sync::Arc<[u16]>,
+}
+
+#[cfg(feature = "shared")]
+impl SharedData {
+    pub fn check(
+        table: alloc::sync::Arc<[u8]>,
+        cells: alloc::sync::Arc<[u16]>,
+    ) -> Result<Self, Failure> {
+        Resident::check(&table, &cells)?;
+        Ok(Self { table, cells })
+    }
+    pub fn view(&self) -> Resident<'_> {
+        Resident {
+            table: &self.table,
+            cells: &self.cells,
+        }
+    }
+    pub(super) fn policy(&self) -> &alloc::sync::Arc<[u8]> {
+        &self.table
+    }
+}
+
 impl<'p> Resident<'p> {
     /// Check every cell, including those in rows unreachable from reset.
     pub fn check(table: &'p [u8], cells: &'p [u16]) -> Result<Self, Failure> {

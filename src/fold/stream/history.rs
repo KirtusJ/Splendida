@@ -2,6 +2,10 @@
 //! The observed graph stores membership only. It can reveal which bytes
 //! were present in a state, and has no authority over input provenance.
 use super::{Checked, Failure, Progress, Reports, Request, Resident, Retained, Stream, Table};
+#[cfg(feature = "shared")]
+mod journal;
+#[cfg(feature = "shared")]
+pub use journal::Journal;
 
 /// A conflict on the observed graph, in logical state numbers. The first
 /// conflict in graph traversal order need not be the earliest one in time.

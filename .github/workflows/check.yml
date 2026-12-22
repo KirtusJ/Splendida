@@ -22,6 +22,7 @@ jobs:
           cd "$RUNNER_TEMP/core"
           cargo build --release --offline --locked
       - run: cargo test --offline --locked
+      - run: cargo test --offline --locked --release --features shared --test shared
       - name: Check the standalone process against independent fixtures
         shell: bash
         run: |

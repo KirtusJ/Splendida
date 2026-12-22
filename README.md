@@ -61,7 +61,7 @@ For example, two programs may always report the same count but use incompatible 
 
 ## Build once
 
-The Rust checking library uses `no_std`, requires no external packages and does not allocate on the heap. Hosted tools use the standard library for I/O, arithmetic search, scheduling and reports. Lean is an optional route for selected mathematical models.
+The Rust checking library uses `no_std` and requires no external packages. The default build needs no heap. The optional [shared feature](docs/retained.md#keeping-only-the-policies-still-in-use) holds reference-counted storage supplied by the host. Hosted tools use the standard library for I/O, arithmetic search, scheduling and reports. Lean is an optional route for selected mathematical models.
 
 ```sh
 cargo build --offline --locked --release

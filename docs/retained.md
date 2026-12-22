@@ -33,6 +33,36 @@ At a chunk boundary, `history.retarget(&destination)` builds a partial function 
 
 Only the returned history carries the new policy. The source remains usable. The application owns the decision to adopt, postpone, restart or retain the old stream. A result for one subscriber cannot authorize another subscriber with a different prefix.
 
+## Keeping only the policies still in use
+
+The borrowed interfaces work when the caller can keep each policy alive. For an
+open-ended sequence of new requirements, use the optional `shared` feature on
+targets with pointer-width atomics and an allocator. It uses immutable
+[`Arc`](https://doc.rust-lang.org/alloc/sync/struct.Arc.html) buffers supplied
+by the host. The default build still needs neither allocation nor threading.
+
+* [SharedCode](../src/fold/retained.rs) retains the exact image, state map,
+  profile, ABI and policy after checking every step.
+* [SharedData](../src/fold/stream/resident.rs) checks the dense representation
+  and retains the two allocations. Neither type can be made from a saved verdict.
+* [Journal](../src/fold/stream/history/journal.rs) starts at reset on either
+  representation. It holds a policy reference, the accepted progress and the
+  observed edges. Each operation rebuilds a temporary history view from these
+  private fields, including a fresh policy parse. This costs work even for
+  empty input. It avoids a self-reference and any extension of a borrow.
+
+An implementation change can cross from code to data or back. The same
+projection rule applies. Replace the journal only after a successful projection.
+The new journal has no reference to the previous policy. A host may still need
+to pin a retired version while other readers finish. The checker has no
+knowledge of thread scheduling, mapping lifetimes, deadlines or memory budgets.
+
+Run `cargo test --offline --locked --release --features shared --test shared`.
+The [tests](../tests/shared.rs) simulate return words. They include all 7,776
+five-step combinations of three input bytes and a stay-or-switch decision,
+copy-on-write mutations, last-reference release and failure atomicity. They
+make no native calls.
+
 ## Using data without executable pages
 
 When a precompiled worker can interpret the table directly, [Resident](../src/fold/stream/resident.rs) checks a dense representation against the same receiver policy. Supply exactly 256 cells per logical state as immutable `u16` values. Bits 8 through 15 hold the next state, bit zero holds the event, and the remaining seven bits must be clear. The check covers every cell, even in unreachable rows. This route contains no target-specific code.

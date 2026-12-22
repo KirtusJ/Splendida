@@ -18,6 +18,8 @@ pub mod stream;
 mod table;
 
 pub use retained::Retained;
+#[cfg(feature = "shared")]
+pub use retained::SharedCode;
 pub use search::{prove, prove_profile};
 pub use table::Table;
 
