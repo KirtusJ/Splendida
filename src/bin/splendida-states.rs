@@ -1,12 +1,12 @@
 //! Proof search or minimum-state verification, reading only inert bytes.
 #![forbid(unsafe_code)]
+mod regular;
 use splendida::{
     fold::MAX_TABLE,
     states::{self, Error, MAX_EVIDENCE},
 };
 use std::{
     env,
-    fs::File,
     io::{self, IsTerminal, Read, Write},
     process::ExitCode,
 };
@@ -56,10 +56,7 @@ fn run() -> io::Result<u8> {
     {
         return Ok(3);
     }
-    let f = File::open(path)?;
-    if !f.metadata()?.is_file() {
-        return Ok(3);
-    }
+    let f = regular::open(path)?;
     let table = limited(f, MAX_TABLE)?;
     let out = if prove {
         states::prove(&table).map(Some)

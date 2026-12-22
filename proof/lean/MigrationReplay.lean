@@ -4,6 +4,7 @@ open Lean Splendida.MigrationSession
 
 private def snapshot (path : System.FilePath) : IO ByteArray := do
   let f ← IO.FS.Handle.mk path .read
+  if ← f.isTty then throw (IO.userError "file required")
   let mut data := ByteArray.empty
   for _ in [:4395] do
     if data.size ≥ 4395 then break

@@ -1,13 +1,13 @@
 //! Read-only policy compiler and verifier. Only fixed, inert bytes.
 #![forbid(unsafe_code)]
+mod regular;
 use splendida::{
     fold::Abi,
-    packed::{check, derive, Error, Layout, MAX_IMAGE, MAX_POLICY},
+    packed::{check, check_fenced, derive, Error, Layout, MAX_FENCED, MAX_POLICY},
 };
 use std::{
     env,
     ffi::OsString,
-    fs::File,
     io::{self, IsTerminal, Read, Write},
     process::ExitCode,
 };
@@ -19,10 +19,7 @@ fn limited(r: impl Read, limit: usize) -> io::Result<Vec<u8>> {
 }
 
 fn file(p: OsString, n: usize) -> io::Result<Vec<u8>> {
-    let f = File::open(p)?;
-    if !f.metadata()?.is_file() {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
+    let f = regular::open(p)?;
     limited(f, n)
 }
 
@@ -33,9 +30,11 @@ fn run() -> io::Result<u8> {
         Some("check") => false,
         _ => return Ok(3),
     };
-    let mode = match args.next().as_deref().and_then(|s| s.to_str()) {
-        Some("p32") => Layout::P32,
-        Some("p64") => Layout::P64,
+    let (mode, fenced) = match args.next().as_deref().and_then(|s| s.to_str()) {
+        Some("p32") => (Layout::P32, false),
+        Some("p64") => (Layout::P64, false),
+        Some("p32f") if !make => (Layout::P32, true),
+        Some("p64f") if !make => (Layout::P64, true),
         _ => return Ok(3),
     };
     let stdin = io::stdin();
@@ -66,9 +65,14 @@ fn run() -> io::Result<u8> {
             return Ok(3);
         };
         let policy = file(tp, MAX_POLICY)?;
-        let image = file(code, MAX_IMAGE)?;
+        let image = file(code, MAX_FENCED)?;
         let data = limited(stdin.lock(), mode.bytes())?;
-        match check(mode, abi, &policy, &image, &data) {
+        let result = if fenced {
+            check_fenced(mode, abi, &policy, &image, &data).map(|_| ())
+        } else {
+            check(mode, abi, &policy, &image, &data).map(|_| ())
+        };
+        match result {
             Ok(_) => return Ok(0),
             Err(e) => e,
         }

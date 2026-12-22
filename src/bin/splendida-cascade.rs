@@ -1,5 +1,6 @@
 //! Desktop proposer for a same-byte cascade and an independent check mode.
 #![forbid(unsafe_code)]
+mod regular;
 use splendida::{
     cascade::{self, Error, Inputs, MAX_PAIRS, MAX_PROOF},
     fold::{Table, Transition, MAX_TABLE},
@@ -8,7 +9,6 @@ use std::{
     collections::BTreeMap,
     env,
     ffi::OsStr,
-    fs::File,
     io::{self, IsTerminal, Read, Write},
     process::ExitCode,
 };
@@ -19,10 +19,7 @@ fn read(src: impl Read, cap: usize) -> io::Result<Vec<u8>> {
     Ok(buf)
 }
 fn source(path: &OsStr) -> io::Result<Vec<u8>> {
-    let f = File::open(path)?;
-    if !f.metadata()?.is_file() {
-        return Err(io::Error::other("expected regular file"));
-    }
+    let f = regular::open(path)?;
     read(f, MAX_TABLE)
 }
 

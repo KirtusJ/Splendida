@@ -2,7 +2,7 @@
 
 ### Load ordering
 
-Applications that require a fence call `packed::check_fenced`. Its receipt type `Fenced` is distinct from the ordinary `Checked` result. P32F and P64F must branch to an LFENCE immediately before the next guarded input load, including loop continuation. The original command-line fixtures and Lean byte decoder refer to the unfenced forms. The separate guarded recognizer does not confer a theorem about processor behavior.
+Applications that require a fence call `packed::check_fenced`. Its receipt type `Fenced` is distinct from the ordinary `Checked` result. P32F and P64F must branch to an LFENCE immediately before the next guarded input load, including loop continuation. Select `p32f` or `p64f` in the Rust `check` command or Lean driver. Table derivation still takes `p32` or `p64`. [Fenced replay](fenced-replay.md) checks the literal images, branch targets and architectural read schedules.
 
 [Intel's guidance](https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/advisory-guidance/bounds-check-bypass.html) and [AMD's recommendations](https://www.amd.com/content/dam/amd/en/documents/resources/software-techniques-for-managing-speculation.pdf) motivate checking placement and the deployment's serialization conditions separately. Neither the presence of these bytes nor architectural address bounds establish cache isolation or constant-time execution.
 
@@ -53,7 +53,7 @@ With the [optional Lean toolchain](../proof/lean/README.md), replay the fixtures
 python3 -IBSO tests/packed_replay.py target/release/splendida-packed --kernel
 ```
 
-The [literal driver](../proof/lean/PackedReplay.lean) accepts `LAYOUT ABI POLICY CODE` and reads the data on stdin. It limits the policy to 1,024 bytes and the code to 66. A positive result requires a closed theorem under the selected mode and ABI with the **actual three byte lists** as arguments. The response is `SK01` followed by four fields, then the raw code, policy and data in order.
+The [literal driver](../proof/lean/PackedReplay.lean) accepts `LAYOUT ABI POLICY CODE` and reads the data on stdin. It limits the policy to 1,024 bytes and the code to 66 bytes for plain images or 69 for fenced images. A positive result requires a closed theorem under the selected mode and ABI with the **actual three byte lists** as arguments. The response is `SK01` followed by four fields, then the raw code, policy and data in order.
 
 | Field | Encoding |
 |---|---|

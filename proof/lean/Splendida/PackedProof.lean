@@ -1,6 +1,7 @@
 import Splendida.PackedStep
+import Splendida.LoadPlan
 
-/-! Literals and the claim for the four fixed leaf bodies. The mapping
+/-! Literal packed leaves and their two load schedules. The mapping
     from x86 encodings to these instruction effects remains a premise. -/
 namespace Splendida.Packed
 open Representation Cursor Traverse
@@ -9,22 +10,60 @@ def enter : Abi → Bytes
   | .sysv => [0x49,0x89,0xcb,0x49,0x89,0xf9,0x0f,0xb6,0xca,0x89,0xf2]
   | .windows => [0x4d,0x89,0xcb,0x49,0x89,0xc9,0x41,0x0f,0xb6,0xc8]
 
-def loopTail : Layout → Bytes
-  | .p32 => [0x29,0xc1,0xe1,2,0x45,0x0f,0xb6,1,0x47,0x8b,4,0x83,0x41,0xd3,0xe8,
-      0x44,0x89,0xc1,0xc1,0xe1,2,0x41,0x0f,0xba,0xe0,3,0x83,0xd0,0,0x49,0xff,0xc1,
-      0xff,0xca,0x75,0xe0,0x44,0x89,0xc1]
-  | .p64 => [0x26,0xc1,0xe1,3,0x45,0x0f,0xb6,1,0x4f,0x8b,4,0xc3,0x49,0xd3,0xe8,
-      0x44,0x89,0xc1,0x41,0x0f,0xba,0xe0,6,0x83,0xd0,0,0x49,0xff,0xc1,0xff,0xca,
-      0x75,0xe3,0xc1,0xe9,3]
+/-- The zero-length edge skips seed scaling, the entire guarded loop,
+    layout-specific normalization and the final mask. On continuation JNE
+    returns to the head, including the barrier when one is requested. -/
+def loopTailFor (fenced : Bool) (l : Layout) : Bytes :=
+  let kernel : Bytes := match l with
+    | .p32 => [0x47,0x8b,4,0x83,0x41,0xd3,0xe8,0x44,0x89,0xc1,0xc1,0xe1,2,
+               0x41,0x0f,0xba,0xe0,3]
+    | .p64 => [0x4f,0x8b,4,0xc3,0x49,0xd3,0xe8,0x44,0x89,0xc1,0x41,0x0f,0xba,0xe0,6]
+  let body := LoadPlan.barrier fenced ++ [0x45,0x0f,0xb6,1] ++ kernel ++
+    [0x83,0xd0,0,0x49,0xff,0xc1,0xff,0xca,0x75]
+  let span := body.length + 1
+  [UInt8.ofNat (span+9),0xc1,0xe1,if l = .p32 then 2 else 3] ++
+    body ++ [UInt8.ofNat (256-span)] ++
+    if l = .p32 then [0x44,0x89,0xc1] else [0xc1,0xe9,3]
 
-def literal (l : Layout) (a : Abi) : Bytes :=
-  enter a ++ [0x31,0xc0,0x85,0xd2,0x74] ++ loopTail l ++
+def loopTail := loopTailFor false
+
+def literalFor (fenced : Bool) (l : Layout) (a : Abi) : Bytes :=
+  enter a ++ [0x31,0xc0,0x85,0xd2,0x74] ++ loopTailFor fenced l ++
     [0x83,0xe1,7,0x48,0xc1,0xe1,32,0x48,0x09,0xc8,0xc3]
 
-def check (l : Layout) (a : Abi) (image table data : Bytes) : Bool :=
+def literal := literalFor false
+
+def limit (fenced : Bool) : Nat := if fenced then 69 else 66
+
+def plan (a : Abi) : LoadPlan.Plan :=
+  let head := (enter a).length + 9
+  ⟨1, head, head⟩
+
+/-- Resolve the two relative branches in the submitted bytes. The exit
+    skips the mask for an empty input, leaving the zero-extended seed. -/
+def placed (fenced : Bool) (a : Abi) (image : Bytes) : Bool :=
+  let head := (plan a).head
+  let finish := image.length - 8
+  decide (image.length ≤ limit fenced) &&
+    LoadPlan.jumps image ((enter a).length + 4) [0x74] 1 finish &&
+    LoadPlan.jumps image (finish - 8) [0x75] 1 head &&
+    LoadPlan.bytesAt image head (LoadPlan.barrier fenced ++ [0x45,0x0f,0xb6,1]) &&
+    LoadPlan.bytesAt image finish [0x48,0xc1,0xe1,32,0x48,0x09,0xc8,0xc3]
+
+theorem framing (fenced : Bool) (l : Layout) (a : Abi) :
+    placed fenced a (literalFor fenced l a) = true := by
+  cases fenced <;> cases l <;> cases a <;> decide
+
+theorem distinct (l l' : Layout) (a a' : Abi) :
+    literalFor true l a ≠ literalFor false l' a' := by
+  cases l <;> cases l' <;> cases a <;> cases a' <;> decide
+
+def checkFor (fenced : Bool) (l : Layout) (a : Abi) (image table data : Bytes) : Bool :=
   match readTable table with
   | none => false
-  | some t => decide (t.last.toNat < 8) && image == literal l a && data == encoded l t
+  | some t => decide (t.last.toNat < 8) && image == literalFor fenced l a && data == encoded l t
+
+def check := checkFor false
 
 def result (l : Layout) (r : Reg) (n : Nat) :=
   (finish l r * W32 + n) % W64
@@ -71,21 +110,52 @@ theorem complete (l : Layout) (t : Spec) (small : t.last.toNat < 8) :
     unfold W32 at hn
     omega
 
-def Claim (l : Layout) (a : Abi) (image table data : Bytes) : Prop :=
+def ClaimFor (fenced : Bool) (l : Layout) (a : Abi) (image table data : Bytes) : Prop :=
   ∃ t, readTable table = some t ∧ t.last.toNat < 8 ∧
-    image = literal l a ∧ data = encoded l t ∧
+    image = literalFor fenced l a ∧ data = encoded l t ∧
     data.length = bytes l ∧ Executes l t data
 
-theorem sound (l : Layout) (a : Abi) (image table data : Bytes)
-    (ok : check l a image table data = true) : Claim l a image table data := by
-  unfold check at ok
+def Claim := ClaimFor false
+
+/-- Kernel replay keeps both facts about the actual image and the logical
+    visits. At width one every consumed byte visits the same loop head. -/
+def Receipt (fenced : Bool) (l : Layout) (a : Abi) (image table data : Bytes) : Prop :=
+  ClaimFor fenced l a image table data ∧ placed fenced a image = true ∧
+  ∀ m p, LoadPlan.Executes (plan a) (step l m p) m
+
+theorem replay (fenced : Bool) (l : Layout) (a : Abi) (image table data : Bytes)
+    (ok : checkFor fenced l a image table data = true) : Receipt fenced l a image table data := by
+  unfold checkFor at ok
   split at ok
   next => contradiction
   next t h =>
     simp only [Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq] at ok
     obtain ⟨⟨small,im⟩,raw⟩ := ok
-    subst data
-    exact ⟨t,h,small,im,rfl,rows_size l t 0 256,complete l t small⟩
+    subst data image
+    exact ⟨⟨t,h,small,rfl,rfl,rows_size l t 0 256,complete l t small⟩,
+      framing fenced l a, fun _ _ => LoadPlan.exact_run _ _ _ Nat.zero_lt_one⟩
 
+theorem sound (l : Layout) (a : Abi) (image table data : Bytes)
+    (ok : check l a image table data = true) : Claim l a image table data :=
+  (replay false l a image table data ok).1
+
+/-- The position supplied by the data proof is recovered with exactly
+    one protected loop entry per byte, including on the back edge. -/
+theorem guarded_run {l : Layout} {a : Abi} {image table data : Bytes}
+    (receipt : Receipt true l a image table data) {m : Nat → UInt8} {ptr len p : Nat}
+    {st : Reg} {d : Countdown.Position Reg}
+    (ran : Countdown.run (step l m p) m ptr len st = some d) :
+    LoadPlan.run (plan a) (step l m p) m ptr len st =
+      some (d, List.replicate (len % W32) (plan a).head) ∧
+    LoadPlan.bytesAt image (plan a).head [0x0f,0xae,0xe8,0x45,0x0f,0xb6,1] = true := by
+  obtain ⟨_, frame, model⟩ := receipt
+  simp only [placed, Bool.and_eq_true] at frame
+  refine ⟨?_, frame.1.2⟩
+  simpa only [LoadPlan.visits, plan, Nat.mod_one, Nat.div_one,
+    List.replicate_zero, List.append_nil] using LoadPlan.same_run (model m p) ran
+
+#print axioms guarded_run
+#print axioms framing
+#print axioms replay
 #print axioms sound
 end Splendida.Packed

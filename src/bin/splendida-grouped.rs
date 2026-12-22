@@ -1,14 +1,14 @@
 //! Verify one grouped program, policy and exact row bytes. No execution.
 #![forbid(unsafe_code)]
+mod regular;
 use splendida::{
     fold::Abi,
-    grouped::{check, MAX_IMAGE},
+    grouped::{check, check_fenced, MAX_FENCED},
     packed::{MAX_DATA, MAX_POLICY},
 };
 use std::{
     env,
     ffi::OsString,
-    fs::File,
     io::{self, IsTerminal, Read, Write},
     process::ExitCode,
 };
@@ -20,16 +20,14 @@ fn limited(r: impl Read, limit: usize) -> io::Result<Vec<u8>> {
 }
 
 fn file(p: OsString, n: usize) -> io::Result<Vec<u8>> {
-    let f = File::open(p)?;
-    if !f.metadata()?.is_file() {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
+    let f = regular::open(p)?;
     limited(f, n)
 }
 
 fn run() -> io::Result<u8> {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
-    let [abi, k, p, c] = args.as_slice() else {
+    let fenced = args.first().is_some_and(|x| x == "--fenced");
+    let [abi, k, p, c] = &args[usize::from(fenced)..] else {
         return Ok(3);
     };
     let a = match abi.to_str() {
@@ -46,9 +44,14 @@ fn run() -> io::Result<u8> {
         return Ok(3);
     }
     let policy = file(p.clone(), MAX_POLICY)?;
-    let code = file(c.clone(), MAX_IMAGE)?;
+    let code = file(c.clone(), MAX_FENCED)?;
     let data = limited(stdin.lock(), MAX_DATA)?;
-    match check(a, steps, &policy, &code, &data) {
+    let result = if fenced {
+        check_fenced(a, steps, &policy, &code, &data).map(|_| ())
+    } else {
+        check(a, steps, &policy, &code, &data).map(|_| ())
+    };
+    match result {
         Ok(_) => Ok(0),
         Err(e) => {
             writeln!(io::stderr().lock(), "{e:?}")?;

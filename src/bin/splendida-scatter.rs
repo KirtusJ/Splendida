@@ -1,19 +1,16 @@
 //! Verify transfer of one EF01 proof to one proposed EW01 image.
 #![forbid(unsafe_code)]
+mod regular;
 use splendida::fold::{self, scatter, Abi};
 use std::{
     env,
-    fs::File,
     io::{self, IsTerminal, Read, Write},
     path::Path,
     process::ExitCode,
 };
 
 fn snapshot(path: &Path, max: usize) -> io::Result<Vec<u8>> {
-    let f = File::open(path)?;
-    if !f.metadata()?.is_file() {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
+    let f = regular::open(path)?;
     let mut v = Vec::new();
     f.take((max + 1) as u64).read_to_end(&mut v)?;
     Ok(v)

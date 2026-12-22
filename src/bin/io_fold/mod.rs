@@ -1,17 +1,15 @@
+#[path = "../regular/mod.rs"]
+mod regular;
 use splendida::fold::{Abi, Profile, MAX_TABLE};
 use std::{
     env,
-    fs::File,
     io::{self, IsTerminal, Read, Write},
     path::Path,
 };
 
 pub(super) fn snapshot(path: &Path, max: usize) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
-    let file = File::open(path)?;
-    if !file.metadata()?.is_file() {
-        return Err(io::Error::from(io::ErrorKind::InvalidInput));
-    }
+    let file = regular::open(path)?;
     file.take((max + 1) as u64).read_to_end(&mut out)?;
     Ok(out)
 }
@@ -32,6 +30,14 @@ pub fn request(verb: &str, allow_register: bool) -> io::Result<Request> {
         Some("check") => false,
         _ => return Err(io::ErrorKind::InvalidInput.into()),
     };
+    operands(args, generate, allow_register)
+}
+
+pub fn operands(
+    mut args: impl Iterator<Item = std::ffi::OsString>,
+    generate: bool,
+    allow_register: bool,
+) -> io::Result<Request> {
     let mut target = args.next();
     let profile = if allow_register && target.as_deref() == Some(std::ffi::OsStr::new("er01")) {
         target = args.next();
