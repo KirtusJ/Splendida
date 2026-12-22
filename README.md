@@ -31,6 +31,8 @@ A separate [experimental library rule](docs/invariant.md) checks finite inductiv
 
 The experimental [two-convention rule](docs/threshold.md) compares complete Windows x64 and System V functions with a caller-selected predicate. It is a library interface. SP01 files retain their original System V interpretation.
 
+The [additive fold check](docs/additive.md) determines when independent byte weights recover both the final state and count. A failing equation gives a one-byte witness.
+
 The [three-symbol rechecker](docs/contraction.md#portable-three-symbol-check) checks a proposed reduction against the original bytes and the policy. Its result covers the event count and the outgoing state.
 
 ## Choose a claim

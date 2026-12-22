@@ -18,6 +18,8 @@ The [disposable controls](tests/axioms.py) require a clean fixture to pass and f
 
 The [prefix parity proof](Splendida/Parity.lean) derives the 64-bit scan algebraically and checks its state and count under [lane correspondence hypotheses](../../docs/parity.md).
 
+The [additive rule](Splendida/Additive.lean) decides exact reduction to a sum for all states. A [fixed-seed example](tests/Additive.lean) checks what changes when only a subset is reachable. See the [standalone checker](../../docs/additive.md).
+
 The [run contraction proof](Splendida/Runs.lean) reduces a streaming question to adjacent pairs, characterizes admissible symbol classes and proves the mask rule for a 64-bit block. The [standalone implementation](../../docs/contraction.md) works without Lean.
 
 ## Traversals and composition
