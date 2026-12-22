@@ -1,7 +1,7 @@
 //! Change policy after a replayed prefix without retaining its input bytes.
 //! The observed graph stores membership only. It can reveal which bytes
 //! were present in a state, and has no authority over input provenance.
-use super::{Checked, Failure, Progress, Request, Retained, Stream};
+use super::{Checked, Failure, Progress, Reports, Request, Resident, Retained, Stream, Table};
 
 /// A conflict on the observed graph, in logical state numbers. The first
 /// conflict in graph traversal order need not be the earliest one in time.
@@ -25,8 +25,8 @@ pub enum ChangeError {
 }
 
 /// A replayed prefix and one bit per observed (logical state, byte) pair.
-/// Only replay from reset or a successful [History::retarget] can create
-/// progress. There is no import of reports, past totals or raw seeds.
+/// Progress comes only from replay starting at reset and checked policy
+/// changes. There is no import of reports, past totals or raw seeds.
 pub struct History<'p> {
     stream: Stream<'p>,
     seen: [[u64; 4]; 256],
@@ -43,19 +43,28 @@ impl core::fmt::Debug for History<'_> {
 }
 
 impl<'p> History<'p> {
-    /// Start empty. The original program may retire after this call.
-    pub fn from_retained(initial: &Retained<'p>) -> Result<Self, Failure> {
+    fn empty(table: &'p [u8]) -> Result<Self, Failure> {
         Ok(Self {
-            stream: Stream::from_retained(initial)?,
+            stream: Stream {
+                reports: Reports::empty(table),
+                model: Table::parse(table).map_err(|_| Failure::InvalidModel)?,
+            },
             seen: [[0; 4]; 256],
         })
     }
 
+    /// Start empty. The original program may retire after this call.
+    pub fn from_retained(initial: &Retained<'p>) -> Result<Self, Failure> {
+        Self::empty(initial.table())
+    }
+
     pub fn new(initial: &Checked<'p>) -> Result<Self, Failure> {
-        Ok(Self {
-            stream: Stream::new(initial)?,
-            seen: [[0; 4]; 256],
-        })
+        Self::empty(initial.table())
+    }
+
+    /// Start at reset with checked dense data. This grants no program claim.
+    pub fn from_resident(initial: &Resident<'p>) -> Result<Self, Failure> {
+        Self::empty(initial.table())
     }
 
     pub fn table(&self) -> &'p [u8] {
@@ -81,6 +90,22 @@ impl<'p> History<'p> {
         report: impl FnOnce(Request<'_>) -> Option<u64>,
     ) -> Result<(), Failure> {
         let next = self.stream.reports.stage(code, at, input, report)?;
+        self.replay(input, next)
+    }
+
+    /// Compute a result from the dense reader, then independently replay
+    /// FT01 before accepting either progress or observations.
+    pub fn check_resident(
+        &mut self,
+        reader: &Resident<'_>,
+        at: u64,
+        input: &[u8],
+    ) -> Result<(), Failure> {
+        let next = reader.stage(self, at, input)?;
+        self.replay(input, next)
+    }
+
+    fn replay(&mut self, input: &[u8], next: Progress) -> Result<(), Failure> {
         let mut seen = self.seen;
         let mut state = self.state();
         let mut events = self.events();
@@ -112,8 +137,18 @@ impl<'p> History<'p> {
     /// The result borrows only the new policy. The source remains usable
     /// on success or refusal, including if the caller abandons a change.
     pub fn retarget<'t>(&self, to: &Retained<'t>) -> Result<History<'t>, ChangeError> {
+        self.project(to.table())
+    }
+
+    /// Apply the same prefix criterion as [History::retarget] with a
+    /// receiver-checked dense table as the destination.
+    pub fn retarget_resident<'t>(&self, to: &Resident<'t>) -> Result<History<'t>, ChangeError> {
+        self.project(to.table())
+    }
+
+    fn project<'t>(&self, table: &'t [u8]) -> Result<History<'t>, ChangeError> {
         use ChangeError::{Event, InvalidModel, Split};
-        let mut target = History::from_retained(to).map_err(|_| InvalidModel)?;
+        let mut target = History::empty(table).map_err(|_| InvalidModel)?;
         let mut map = [None; 256];
         map[0] = Some(0);
         let mut queue = [0u8; 256];

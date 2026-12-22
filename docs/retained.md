@@ -33,10 +33,16 @@ At a chunk boundary, `history.retarget(&destination)` builds a partial function 
 
 Only the returned history carries the new policy. The source remains usable. The application owns the decision to adopt, postpone, restart or retain the old stream. A result for one subscriber cannot authorize another subscriber with a different prefix.
 
+## Using data without executable pages
+
+When a precompiled worker can interpret the table directly, [Resident](../src/fold/stream/resident.rs) checks a dense representation against the same receiver policy. Supply exactly 256 cells per logical state as immutable `u16` values. Bits 8 through 15 hold the next state, bit zero holds the event, and the remaining seven bits must be clear. The check covers every cell, even in unreachable rows. This route contains no target-specific code.
+
+`History::from_resident`, `check_resident` and `retarget_resident` use the same replay, commit and migration logic as the program-backed path. The dense scanner produces a candidate count and state. A separate scan over the canonical policy checks them before committing progress. A history may move in either direction between data and checked programs. A data claim never grants native execution authority. [Differential tests](../tests/resident.rs) cover both directions and the full 65,536-cell domain.
+
 ## Reproduction and assurance
 
 ```sh
-cargo test --offline --locked --test retained --test history
+cargo test --offline --locked --test retained --test history --test resident
 cargo test --offline --locked --lib never_discard_a_disconnected_row
 ```
 

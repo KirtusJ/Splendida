@@ -32,10 +32,12 @@
 
 mod history;
 mod indexed;
+mod resident;
 mod transfer;
 use super::{Abi, Checked, Profile, Retained, Table};
 pub use history::{ChangeError, History};
 pub use indexed::{IndexError, Indexed};
+pub use resident::Resident;
 pub use transfer::{Landing, Transfer, Waiting};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
