@@ -1,0 +1,114 @@
+import Splendida.ScatterImage
+
+/-! Literal copies let the kernel reduce the full claim. The separate IO
+    comparison fails the test if a checked-in example changes. -/
+namespace ScatterImageTests
+open Splendida Traverse ScatterImage
+
+private def ef : Bytes :=
+  [0x48,0x89,0xf9,0x44,0x0f,0xb6,0xd2,0x89,0xf2,0x31,0xc0,0x45,0x31,0xc9,
+   0x41,0x39,0xd1,0x73,0x26,0x46,0x0f,0xb6,0x04,0x09,0x45,0x89,0xc3,0x41,
+   0x80,0xf8,0x8b,0x41,0x0f,0x94,0xc3,0x45,0x21,0xda,0x44,0x01,0xd0,0x41,
+   0x80,0xf8,0x1f,0x41,0x0f,0x94,0xc2,0x41,0xff,0xc1,0x41,0x39,0xd1,0x72,
+   0xda,0x49,0xc1,0xe2,0x20,0x4c,0x09,0xd0,0xc3]
+
+private def ew : Bytes :=
+  [0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf9,0x31,0xd2,0x8b,0x41,0x14,0x3b,0x41,
+   0x10,0x77,0x04,0x48,0x8b,0x51,0x08,0x31,0xc0,0x45,0x31,0xc9,0x45,0x31,
+   0xdb,0x44,0x0f,0xb6,0x51,0x18,0x44,0x3b,0x49,0x14,0x0f,0x83,0x47,0x00,
+   0x00,0x00,0x0f,0xae,0xe8,0x4c,0x8b,0x01,0x47,0x0f,0xb6,0x04,0x08,0x45,
+   0x89,0xc3,0x41,0x80,0xf8,0x8b,0x41,0x0f,0x94,0xc3,0x45,0x21,0xda,0x48,
+   0x85,0xd2,0x74,0x11,0x45,0x85,0xd2,0x74,0x0c,0x3b,0x41,0x10,0x73,0x07,
+   0x0f,0xae,0xe8,0x44,0x89,0x0c,0x82,0x44,0x01,0xd0,0x41,0x80,0xf8,0x1f,
+   0x41,0x0f,0x94,0xc2,0x41,0xff,0xc1,0x44,0x3b,0x49,0x14,0x0f,0x82,0xb9,
+   0xff,0xff,0xff,0x48,0x85,0xd2,0x75,0x1c,0x85,0xc0,0x74,0x18,0x3b,0x41,
+   0x10,0x77,0x0d,0x48,0x8b,0x51,0x08,0x48,0x85,0xd2,0x0f,0x85,0x87,0xff,
+   0xff,0xff,0x48,0x0f,0xba,0xe8,0x3f,0xc3,0x49,0xc1,0xe2,0x20,0x4c,0x09,
+   0xd0,0xc3]
+
+private def sf : Bytes :=
+  [0x53,0x46,0x30,0x31,0x01,0x01,0x00,0x01]
+
+private def ft : Bytes :=
+  [0x46,0x54,0x30,0x31,0x01,0x1e,0x00,0x00,0x1f,0x01,0x00,0xff,0x00,0x00,
+   0x1e,0x00,0x00,0x1f,0x01,0x00,0x8a,0x00,0x00,0x8b,0x00,0x01,0xff,0x00,
+   0x00]
+
+#eval show IO Unit from do
+  for (name,expected) in [("gzip-sysv.ef01",ef), ("gzip-sysv.ew01",ew),
+                          ("gzip-sysv.sf01",sf), ("gzip.ft01",ft)] do
+    let actual ← IO.FS.readBinFile ("../../examples/scatter/" ++ name)
+    unless actual.data.toList = expected do throw (IO.userError s!"fixture changed: {name}")
+
+set_option maxRecDepth 8192
+set_option maxHeartbeats 3000000
+
+theorem gzip_checked : check .sysv ef ft sf ew = true := by decide +kernel
+theorem gzip_receipt : Receipt .sysv ef ft sf ew :=
+  sound _ _ _ _ _ gzip_checked
+
+-- Removing only the three-byte argument shuffle changes no relative spans.
+private def win := ew.take 4 ++ ew.drop 7
+private def winSource := Traverse.frame .windows ((ef.drop 24).take 25)
+example : check .windows winSource ft (sf.set 4 2) win = true := by decide +kernel
+example : check .windows winSource ft sf win = false := by decide +kernel
+
+-- Test the other two event operands and both limits on the EF01 body.
+private def matchesTest (a : Abi) (body : Bytes) (size atByte : Nat) (operand : UInt8) : Bool :=
+  let src := Traverse.frame a body
+  match recover a src with
+  | none => false
+  | some c =>
+    let img := literal a c
+    decide (img.length = size ∧ img[atByte]? = some operand) && layout a src img
+
+example : matchesTest .windows [0x45,0x31,0xc0,0x44,1,0xc0] 134 62 0xc0 = true :=
+  by decide +kernel
+example : matchesTest .windows [0x45,0x89,0xc3,0x45,0x31,0xdb,0x44,1,0xd8] 137 65 0xdb = true :=
+  by decide +kernel
+example : matchesTest .sysv ((List.replicate 37 [0x45,0x31,0xc0]).flatten ++
+    [0x44,1,0xc0]) 245 173 0xc0 = true := by decide +kernel
+
+-- Change each of the ten displacements while retaining the exact opcodes.
+-- These assertions exercise the independent target check before equality.
+private def edges (image : Bytes) : Bool :=
+  match recover .sysv ef with
+  | none => false
+  | some c => placed .sysv c image
+
+example : edges ew = true := by decide +kernel
+example : [16,40,73,78,83,111,119,123,128,138].all (fun i =>
+    !edges (ew.set i (ew[i]! ^^^ 1))) = true := by decide +kernel
+
+-- Bad TEST lane, displaced store, changed body halves, missing LFENCE,
+-- skipped ADD, incorrect high result bit and bytes beyond the final RET.
+example : [61,76,78,84,90,93,97,146].all (fun i =>
+    !layout .sysv ef (ew.set i (ew[i]! ^^^ 1))) = true := by decide +kernel
+example : check .sysv ef ft sf (ew.set 76 0xc0) = false := by decide +kernel
+example : check .sysv ef ft sf (ew ++ [0]) = false := by decide +kernel
+example : check .sysv ef ft sf (ew.take 155) = false := by decide +kernel
+example : check .sysv ef ft (sf.set 7 0) ew = false := by decide +kernel
+example : check .sysv ef (ft.set 7 1) sf ew = false := by decide +kernel
+example : layout .sysv (ef.set 30 0x8a) ew = false := by decide +kernel
+example : layout .sysv (ef.set 44 0x20) ew = false := by decide +kernel
+
+-- The fixture emits on 0x8b after 0x1f, then overwrites the tested R10.
+private def result (seed : UInt8) (xs : Bytes) (buf : List Nat) :=
+  (recover .sysv ef).map (fun c => dispatch (observed c 255) seed xs buf)
+
+example : result 1 [] [] = some (2^32,[]) := by decide +kernel
+example : result 0 [31,139] [7,8] = some (1,[1,8]) := by decide +kernel
+example : result 0 [31,139,31] [7] = some (2^32+1,[1]) := by decide +kernel
+example : result 0 [31,139,31,139] [7] = some (2^63+2,[7]) := by decide +kernel
+example : result 0 [0,31] [7] = some (2^32,[7]) := by decide +kernel
+example : result 1 [139,0] [7] = some (1,[0]) := by decide +kernel
+
+-- Three earlier bytes have produced one event. The next event targets
+-- slot one at input index three, despite nonzero high bits in the old file.
+example : (recover .sysv ef).map (fun c =>
+    let m := atGate c 0 [31,139,31] 139 (fun _ => 0xffffffffffffffff)
+    ((RegisterWidth.dword m.tally).toNat, (RegisterWidth.dword (m.lanes c.lane)).toNat)) =
+    some (1,1) := by decide +kernel
+
+#print axioms gzip_receipt
+end ScatterImageTests
