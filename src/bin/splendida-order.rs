@@ -2,19 +2,19 @@
 #![forbid(unsafe_code)]
 #[path = "order/batch.rs"]
 mod batch;
+mod regular;
 #[path = "order/search.rs"]
 mod search;
 use splendida::order::{Error, Report, Sign, Verdict, Workspace, EVIDENCE_BYTES, STATEMENT_BYTES};
 use std::ffi::OsStr;
 use std::{
     env,
-    fs::File,
     io::{self, Read, Write},
-    path::Path,
     process::ExitCode,
 };
 
-const HELP:&str="splendida-order solve CLAIM | check CLAIM EVIDENCE | show CLAIM | batch WORKERS\nUse - for stdin. Batch reads a length-delimited stream on stdin. See docs/order.md.";
+const HELP: &str = "splendida-order solve CLAIM | check CLAIM EVIDENCE | show CLAIM | batch WORKERS\n\
+Use - for at most one stdin operand. Batch reads a length-delimited stream on stdin. See docs/order.md.";
 const BAD: u8 = 1;
 const REFUTED: u8 = 2;
 const UNKNOWN: u8 = 3;
@@ -23,7 +23,7 @@ fn read(path: &OsStr, max: usize) -> Result<Vec<u8>, String> {
     let mut input: Box<dyn Read> = if path == "-" {
         Box::new(io::stdin().lock())
     } else {
-        Box::new(File::open(Path::new(path)).map_err(|e| e.to_string())?)
+        Box::new(regular::open(path).map_err(|e| e.to_string())?)
     };
     input
         .by_ref()
@@ -98,6 +98,7 @@ fn run() -> Result<u8, String> {
         return batch::run(&args[1]);
     }
     match (op, args.len()) {
+        ("check", 3) if args[1] == "-" && args[2] == "-" => return Err(HELP.into()),
         ("solve" | "show", 2) | ("check", 3) => (),
         _ => return Err(HELP.into()),
     }

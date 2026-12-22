@@ -254,11 +254,11 @@ fn number(word: &str) -> Checked<Number> {
     word.parse().map_err(|_| OVERFLOW)
 }
 fn weight(word: &str) -> Checked<Number> {
-    let w = number(word)?;
-    if w <= 0 {
+    // Positivity is a syntax condition, even below i128::MIN.
+    if !matches!(word.as_bytes(), [b'1'..=b'9', ..]) {
         return Err(Syntax);
     }
-    Ok(w)
+    number(word)
 }
 fn parts(l: &str) -> Checked<(&str, &str)> {
     l.split_once(' ').ok_or(Syntax)
@@ -505,7 +505,13 @@ impl<const N: usize> Workspace<N> {
     fn add_line(&mut self, claim: &Statement<'_>, line: &str, report: &mut Report) -> Checked<()> {
         let (tag, tail) = parts(line)?;
         let mut index = |token: &str| -> Checked<usize> {
-            let i = usize::try_from(number(token)?).map_err(|_| Syntax)?;
+            // An index into the eight premises is one digit. A longer
+            // reference is malformed regardless of integer capacity.
+            const _: () = assert!(HYPOTHESES <= u8::BITS as usize);
+            let [d @ b'0'..=b'9'] = token.as_bytes() else {
+                return Err(Syntax);
+            };
+            let i = usize::from(d - b'0');
             if i >= claim.goal {
                 return Err(Syntax);
             }

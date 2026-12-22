@@ -39,6 +39,8 @@ Expressions consist of declared variables, decimal integer literals and binary `
 
 **SPE1** begins with the line `SPE1`, then the exact bytes of the receiver's SPO1 statement. Next come `at V...` with one integer per variable in declaration order, and `scale W` with a strictly positive integer W. A sum of up to 64 lines follows. References I are zero-based indices into the premises only. Weights W on lines are strictly positive integers. The empty sum is zero.
 
+When the checker reaches a reference, it must be a single digit naming an existing premise. An invalid reference or nonpositive weight (including the scale) gives `Syntax` even if its magnitude exceeds i128. A well-formed positive weight, point coordinate or expression literal that exceeds the signed i128 range gives an `Integer` limit. Earlier failures, including document size limits, still take precedence.
+
 | Line | Contribution | Guarantees |
 | --- | --- | --- |
 | `term W I...` | W times the product of zero to eight premise expressions, repetition allowed | Nonnegative. Strict when every factor has sign `gt`, including the empty product 1 |
@@ -76,7 +78,7 @@ assert_eq!(receipt.report().verdict, Verdict::Proved);
 
 The receipt borrows both byte strings. A copied diagnostic report cannot establish a binding later. Keep both inputs for replay. `used_mask` marks syntactic references, with bit zero denoting premise 0. A zero contribution can still reference a premise. This mask says nothing about necessity.
 
-`show CLAIM` prints authoritative bytes and a derived infix reading. A successful display only means the expression was read. `solve CLAIM` prints raw evidence for either definite verdict. `check CLAIM EVIDENCE` prints the statement, reading, accepted derivation or counterexample, and diagnostic status. Supply `-` for one stdin operand. Check the exit code as well as the output.
+`show CLAIM` prints authoritative bytes and a derived infix reading. A successful display only means the expression was read. `solve CLAIM` prints raw evidence for either definite verdict. `check CLAIM EVIDENCE` prints the statement, reading, accepted derivation or counterexample, and diagnostic status. Use regular files or supply `-` for one stdin operand. The invocation `check - -` fails before reading stdin. Check the exit code as well as the output.
 
 | Exit | Interpretation |
 | --- | --- |
@@ -100,7 +102,7 @@ esac
 
 ### Concurrent checking
 
-`batch WORKERS` reads one SPB1 packet from stdin, up to 32 MiB. All lengths are unsigned little-endian 32-bit byte counts. The four bytes `SPB1` precede a job count from 1 through 16,384. Each job contains two lengths, statement then evidence, followed by precisely those byte strings in order. The caller supplies the trusted sequence of expected statements. The batch format confers no authenticity. Trailing data, truncated jobs and excessive lengths fail before scheduling.
+`batch WORKERS` validates the worker count (1 through 32) before reading stdin. It reads one SPB1 packet of up to 32 MiB. All lengths are unsigned little-endian 32-bit byte counts. The four bytes `SPB1` precede a job count from 1 through 16,384. Each job contains two lengths, statement then evidence, followed by precisely those byte strings in order. The caller supplies the trusted sequence of expected statements. The batch format confers no authenticity. Trailing data, truncated jobs and excessive lengths fail before scheduling. Invalid invocations and framing errors exit with status 1, write a diagnostic to stderr and leave stdout empty.
 
 Each of 1 through 32 requested workers can handle a contiguous subset of rows. Each worker has a private workspace, a requested 1 MiB thread stack and exclusive output slots. Scheduling may create fewer workers than requested. All started workers must join before reporting. Each output line starts with the original zero-based index and a status. The summary exit precedence is 1, 3, 2, 0. Process every row and check the row count. Reordering input changes its indices.
 

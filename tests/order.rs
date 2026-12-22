@@ -12,6 +12,46 @@ const MAX: &str = "170141183460469231731687303715884105727";
 const INTEGER: Error = Error::Limit(Limit::Integer);
 
 #[test]
+fn premise_references_and_weight_signs_are_syntax() {
+    let mut ws = Workspace::<64>::new();
+    let claim = "SPO1 Z x\neq x\ngoal ge x\n";
+    let high = "170141183460469231731687303715884105728";
+    let low = "-170141183460469231731687303715884105729";
+    for i in ["1", "00", "+0", "-0", MAX, MIN, high, low] {
+        for line in [
+            format!("term 1 {i}"),
+            format!("weighted 1 {i} 1"),
+            format!("ideal {i} 1"),
+        ] {
+            let tail = format!("0\nscale 1\n{line}");
+            assert_eq!(run(&mut ws, claim, &tail), Err(Error::Syntax), "{line}");
+        }
+    }
+    for (w, error) in [
+        ("0", Error::Syntax),
+        (MIN, Error::Syntax),
+        (low, Error::Syntax),
+        (high, INTEGER),
+    ] {
+        for tail in [
+            format!("0\nscale {w}"),
+            format!("0\nscale 1\nterm {w} 0"),
+            format!("0\nscale 1\nsquare {w} x"),
+            format!("0\nscale 1\nweighted {w} 0 x"),
+        ] {
+            assert_eq!(run(&mut ws, claim, &tail), Err(error), "{tail}");
+        }
+    }
+    assert_eq!(
+        run(&mut ws, claim, &format!("{low}\nscale 1")),
+        Err(INTEGER)
+    );
+    let eight = format!("SPO1 Z x\n{}goal ge x\n", "ge x\n".repeat(8));
+    let proof = format!("0\nscale {MAX}\nterm {MAX} 7");
+    assert_eq!(run(&mut ws, &eight, &proof).unwrap().used, 0x80);
+}
+
+#[test]
 fn no_wrapping_proof_or_refutation() {
     let mut w = Workspace::<64>::new();
     // Wrapping would give -1 on the right.

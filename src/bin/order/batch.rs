@@ -100,7 +100,8 @@ pub fn run(raw: &OsStr) -> Result<u8, String> {
     let workers = raw
         .to_str()
         .and_then(|s| s.parse::<usize>().ok())
-        .ok_or("worker count")?;
+        .filter(|n| (1..=MAX_WORKERS).contains(n))
+        .ok_or_else(|| format!("worker count must be in 1..={MAX_WORKERS}"))?;
     let bytes = read(OsStr::new("-"), BATCH_BYTES)?;
     let jobs = parse(&bytes)?;
     let out = parallel(&jobs, workers, replay)?;
