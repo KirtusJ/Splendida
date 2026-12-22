@@ -9,6 +9,7 @@ pub mod first_fault;
 mod native;
 pub mod observe;
 pub mod parity;
+mod retained;
 pub mod runs;
 pub mod scatter;
 pub mod seams;
@@ -16,6 +17,7 @@ mod search;
 pub mod stream;
 mod table;
 
+pub use retained::Retained;
 pub use search::{prove, prove_profile};
 pub use table::Table;
 

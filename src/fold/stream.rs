@@ -30,9 +30,11 @@
 //! }
 //! ```
 
+mod history;
 mod indexed;
 mod transfer;
-use super::{Abi, Checked, Profile, Table};
+use super::{Abi, Checked, Profile, Retained, Table};
+pub use history::{ChangeError, History};
 pub use indexed::{IndexError, Indexed};
 pub use transfer::{Landing, Transfer, Waiting};
 
@@ -50,8 +52,9 @@ pub enum Failure {
 }
 
 /// A request to an application-owned binding. The seed uses this image's
-/// representation and input length fits u32. Never load the image as code.
-/// A binding can compare against fixed reviewed bytes and decline with None.
+/// representation and input length fits u32. No loading authority travels
+/// with this request. A binding can pin its own separately approved
+/// implementation, require exact image identity and decline with None.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Request<'a> {
@@ -85,8 +88,16 @@ pub struct Stream<'a> {
 
 impl<'a> Reports<'a> {
     pub fn new(initial: &Checked<'a>) -> Self {
+        Self::empty(initial.table())
+    }
+    /// Only the receiver's policy must outlive the cursor. The checked
+    /// program used to open it may retire before the first call.
+    pub fn from_retained(initial: &Retained<'a>) -> Self {
+        Self::empty(initial.table())
+    }
+    fn empty(policy: &'a [u8]) -> Self {
         Self {
-            policy: initial.table(),
+            policy,
             accepted: Progress::default(),
         }
     }
@@ -170,6 +181,15 @@ impl<'a> Reports<'a> {
 }
 
 impl<'a> Stream<'a> {
+    /// No borrow of a code allocation survives retirement. Every subsequent
+    /// call must still present a checked implementation of this exact table.
+    pub fn from_retained(initial: &Retained<'a>) -> Result<Self, Failure> {
+        Ok(Self {
+            reports: Reports::from_retained(initial),
+            model: Table::parse(initial.table()).map_err(|_| Failure::InvalidModel)?,
+        })
+    }
+
     /// Start at abstract state zero. The only retained borrow is the
     /// receiver's exact canonical table. The implementation may vary.
     pub fn new(initial: &Checked<'a>) -> Result<Self, Failure> {
@@ -220,6 +240,22 @@ impl<'a> Stream<'a> {
         self.reports.accepted = next;
         Ok(())
     }
+}
+
+/// Independently replay one isolated call from any represented logical
+/// state. This validates the returned count and successor only. It does
+/// not grant a prefix, create a resumable cursor or import prior totals.
+pub fn replay_call(
+    code: &Checked<'_>,
+    state: u8,
+    input: &[u8],
+    report: impl FnOnce(Request<'_>) -> Option<u64>,
+) -> Result<(u64, u8), Failure> {
+    let mut once = Stream::new(code)?;
+    // stage() encodes the logical state before invoking the callback.
+    once.reports.accepted.state = state;
+    once.check(code, 0, input, report)?;
+    Ok((once.events(), once.state()))
 }
 
 #[cfg(test)]
