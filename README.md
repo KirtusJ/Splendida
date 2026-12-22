@@ -12,7 +12,7 @@ A byte counter can get every immediate event right and still give a wrong answer
 
 Splendida checks specific mathematical and machine-program claims against requirements chosen by the receiver. It works offline without Lean. A claim can have sound supplied evidence even when search cannot discover it.
 
-- [Exact arithmetic](docs/order.md) covers bounded polynomial reasoning over integers and reals, with checked counterexamples and parallel batch replay. [Research examples](examples/order/README.md) include both successful searches and unresolved cases.
+- [Exact arithmetic](docs/order.md) covers bounded polynomial reasoning over integers and reals, with checked counterexamples and parallel batch replay. [Research examples](examples/order/README.md) include both successful searches and unresolved cases. See [batch costs and limits](review/order-fast.md).
 - [Word parity](docs/parity.md) binds a three-state counter to its policy and summarizes 64-byte blocks in portable Rust. The [word proof](proof/lean/Splendida/Parity.lean) checks the count and the outgoing state under explicit mask assumptions.
 - [Event indexing](docs/scatter.md) checks a bounded write schedule against a previously verified byte counter. A separate rule determines when workers can recover the correct state from one preceding byte.
 
@@ -25,6 +25,8 @@ The [stream receiver](docs/fold.md) can find and verify a one-byte representatio
 A separate [experimental library rule](docs/invariant.md) checks finite inductive invariants. An application supplies the state type and the possible steps. The [finite comparison](review/closure-results.md) covers all four-state systems with up to two successors per state. The rule is independent of the SP01 file format.
 
 The experimental [two-convention rule](docs/threshold.md) compares complete Windows x64 and System V functions with a caller-selected predicate. It is a library interface. SP01 files retain their original System V interpretation.
+
+The [three-symbol rechecker](docs/contraction.md#portable-three-symbol-check) checks a proposed reduction against the original bytes and the policy. Its result covers the event count and the outgoing state.
 
 ## Choose a claim
 

@@ -4,6 +4,9 @@
 //! A special byte is always kept. Ordinary bytes need not have identical
 //! meanings. After *any* ordinary byte, the entire ordinary alphabet must
 //! be silent and leave that successor alone.
+mod triplet;
+pub use triplet::Triplet;
+
 use super::Table;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -50,7 +50,7 @@ jobs:
           order="$RUNNER_TEMP/core/target/release/splendida-order"
           if [[ "$RUNNER_OS" == Windows ]]; then order="$order.exe"; fi
           python -IBSO tests/order_replay.py "$order"
-          cargo test --offline --locked --release --test order --test seams --test runs --bin splendida-order
+          cargo test --offline --locked --release --test order --test order_fast --test seams --test runs --test triplet --bin splendida-order
           cargo build --offline --locked --lib
           rustdoc --edition 2021 --test docs/order.md --extern "splendida=target/debug/libsplendida.rlib"
           rustdoc --edition 2021 --test docs/scatter.md --extern "splendida=target/debug/libsplendida.rlib"

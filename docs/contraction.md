@@ -45,10 +45,20 @@ Any mix of original and shortened segments works when processed in order with st
 
 The contract covers counts and final state. Other observations such as event offsets in the shortened input, elapsed time and the sequence of memory reads can change. Dropping the first byte, using a different alphabet midway through an unverified run or feeding shortened text to a validator requires its own argument.
 
+## Portable three-symbol check
+
+Use [Triplet](../src/fold/runs/triplet.rs) when exactly three bytes are protected. For instance, for a member-count policy, the bytes in ascending order are the quote, colon and backslash. Deriving the checker still checks the full policy law. It refuses an invalid protection list. A producer can choose its own implementation and hardware.
+
+For each call, supply both the unchanged original slice and the producer's proposed slice. Equality passes. Otherwise the proposed slice must match the complete first-byte reduction, including its length and byte order. The receiver computes all 64 classifications independently. Within a call, the low bit of the keep mask is set by the **previous protected bit**, initially true. It is never determined by whether the previous byte was kept. Two adjacent ordinary words therefore contribute one byte to a continuous run. Two separate calls can retain a byte at each start. Pass the machine state between calls in either case.
+
+Each octet uses little-endian lanes. XOR with a repeated symbol, clear each high bit before adding 127 per lane, and combine with the original XOR to exclude 128. Every sum fits in one lane. The exact zero flags matter here. An existence-only zero test can mark neighbours incorrectly. Compare [glibc's distinction between low and all zero flags](https://codebrowser.dev/glibc/glibc/sysdeps/generic/string-fza.h.html).
+
+[Runs](../proof/lean/Splendida/Runs.lean) treats the carry between successive words given correct masks. [Octet](../proof/lean/Splendida/Octet.lean) proves the zero flags, the multiply-and-shift gather and the three-marker test for all eight byte positions. These are mathematical specifications. No proof connects the complete Rust implementation or a compiled binary to these specifications. A successful check gives no execution permission for the producer. Memory safety and the stability of both supplied slices remain caller responsibilities.
+
 ## Reproduction
 
 ```sh
-cargo test --offline --locked --release --test runs -- --nocapture
+cargo test --offline --locked --release --test runs --test triplet -- --nocapture
 python3 -IBSO tests/contraction.py "$tool"
 ```
 

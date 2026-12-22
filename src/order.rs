@@ -104,7 +104,11 @@ impl<'a> Receipt<'a> {
 // Invariant: each entry has total degree <= 8. Check the degree *before*
 // adding packed keys so no carry can change a neighbouring exponent.
 fn degree(p: u32) -> u32 {
-    (0..VARIABLES).map(|i| (p >> (4 * i)) & 15).sum()
+    // Sum adjacent nibbles, bytes, then halfwords. Even for an arbitrary
+    // key the partial sums are at most 30, 60 and 120, so no carry escapes.
+    let pairs = (p & 0x0f0f_0f0f) + ((p >> 4) & 0x0f0f_0f0f);
+    let halves = (pairs & 0x00ff_00ff) + ((pairs >> 8) & 0x00ff_00ff);
+    (halves & 0xffff) + (halves >> 16)
 }
 
 #[derive(Clone, Copy)]
@@ -122,12 +126,38 @@ impl<const N: usize> Poly<N> {
     fn clear(&mut self) {
         self.len = 0
     }
+    // Only the prefix is live. The next use of the source slot starts
+    // with clear or set, so there is no need to exchange whole buffers.
+    fn assign(&mut self, src: &Self) {
+        let n = src.len;
+        self.key[..n].copy_from_slice(&src.key[..n]);
+        self.val[..n].copy_from_slice(&src.val[..n]);
+        self.len = n;
+    }
     fn iter(&self) -> impl ExactSizeIterator<Item = (u32, Number)> + '_ {
         (0..self.len).map(|i| (self.key[i], self.val[i]))
+    }
+    fn push(&mut self, k: u32, v: Number) -> Checked<()> {
+        if self.len == N {
+            return Err(Exhausted(Limit::Terms));
+        }
+        self.key[self.len] = k;
+        self.val[self.len] = v;
+        self.len += 1;
+        Ok(())
     }
     fn insert(&mut self, k: u32, v: Number, subtract: bool) -> Checked<()> {
         if v == 0 {
             return Ok(());
+        }
+        if self.len == 0 || self.key[self.len - 1] < k {
+            // Arithmetic failure precedes capacity failure for 0 - MIN.
+            let value = if subtract {
+                v.checked_neg().ok_or(OVERFLOW)?
+            } else {
+                v
+            };
+            return self.push(k, value);
         }
         let at = self.key[..self.len].binary_search(&k);
         let old = at.map_or(0, |i| self.val[i]);
@@ -159,9 +189,16 @@ impl<const N: usize> Poly<N> {
     }
     fn set(&mut self, k: u32, v: Number) -> Checked<()> {
         self.clear();
-        self.insert(k, v, false)
+        if v != 0 {
+            self.push(k, v)?
+        }
+        Ok(())
     }
     fn add(&mut self, rhs: &Self, subtract: bool) -> Checked<()> {
+        if self.len == 0 && !subtract {
+            self.assign(rhs);
+            return Ok(());
+        }
         for (k, v) in rhs.iter() {
             self.insert(k, v, subtract)?
         }
@@ -170,9 +207,10 @@ impl<const N: usize> Poly<N> {
     fn mul(&mut self, l: &Self, r: &Self, budget: &mut usize) -> Checked<()> {
         self.clear();
         for (a, x) in l.iter() {
+            let left_degree = degree(a);
             for (b, y) in r.iter() {
                 *budget = budget.checked_sub(1).ok_or(Exhausted(Limit::Products))?;
-                if degree(a) + degree(b) > MAX_DEGREE {
+                if left_degree + degree(b) > MAX_DEGREE {
                     return Err(Exhausted(Limit::Degree));
                 }
                 self.insert(a + b, x.checked_mul(y).ok_or(OVERFLOW)?, false)?
@@ -189,22 +227,25 @@ impl<const N: usize> Poly<N> {
 }
 
 fn document(s: &[u8]) -> Checked<&str> {
-    if !s.ends_with(b"\n") || s.iter().any(|b| *b != b'\n' && !(32..=126).contains(b)) {
+    if !s.ends_with(b"\n") {
         return Err(Syntax);
     }
-    let text = str::from_utf8(s).map_err(|_| Syntax)?;
-    if text
-        .split_terminator('\n')
-        .any(|l| l.is_empty() || l.starts_with(' ') || l.ends_with(' ') || l.contains("  "))
-    {
-        return Err(Syntax);
+    // Every space or LF must follow a printable non-space. This also
+    // excludes empty lines and leading, doubled or trailing spaces.
+    let mut in_word = false;
+    for &b in s {
+        in_word = match b {
+            b'!'..=b'~' => true,
+            b' ' | b'\n' if in_word => false,
+            _ => return Err(Syntax),
+        };
     }
-    Ok(text)
+    str::from_utf8(s).map_err(|_| Syntax)
 }
 
 fn number(word: &str) -> Checked<Number> {
-    if word == "0" {
-        return Ok(0);
+    if let [d @ b'0'..=b'9'] = word.as_bytes() {
+        return Ok(Number::from(d - b'0'));
     }
     let mag = word.strip_prefix('-').unwrap_or(word);
     if mag.is_empty() || mag.starts_with('0') || !mag.bytes().all(|x| x.is_ascii_digit()) {
@@ -414,7 +455,7 @@ impl<const N: usize> Workspace<N> {
                 let a = &mut lhs[sp - 1];
                 if t == "*" {
                     self.scratch.mul(a, &rhs[0], &mut self.remaining)?;
-                    core::mem::swap(a, &mut self.scratch);
+                    a.assign(&self.scratch);
                 } else {
                     a.add(&rhs[0], t == "-")?
                 }
@@ -445,7 +486,7 @@ impl<const N: usize> Workspace<N> {
         let claim = Statement::parse(raw)?;
         for (i, (_, expr)) in claim.clauses().enumerate() {
             self.expression(&claim, expr)?;
-            core::mem::swap(&mut self.normalized[i], &mut self.stack[0]);
+            self.normalized[i].assign(&self.stack[0]);
         }
         Ok(claim)
     }
@@ -458,7 +499,7 @@ impl<const N: usize> Workspace<N> {
     fn factor(&mut self, i: usize) -> Checked<()> {
         self.scratch
             .mul(&self.item, &self.normalized[i], &mut self.remaining)?;
-        core::mem::swap(&mut self.scratch, &mut self.item);
+        self.item.assign(&self.scratch);
         Ok(())
     }
     fn add_line(&mut self, claim: &Statement<'_>, line: &str, report: &mut Report) -> Checked<()> {
@@ -496,7 +537,7 @@ impl<const N: usize> Workspace<N> {
                     return Err(Syntax);
                 }
                 self.expression(claim, expr)?;
-                core::mem::swap(&mut self.item, &mut self.stack[0]);
+                self.item.assign(&self.stack[0]);
                 self.factor(i)?;
             }
             "weighted" | "square" => {
@@ -538,19 +579,20 @@ impl<const N: usize> Workspace<N> {
             return Err(Exhausted(Limit::Evidence));
         }
         let claim = self.read(statement)?;
-        let (tag, body) = document(evidence)?.split_once('\n').ok_or(Syntax)?;
-        let verdict = match tag {
-            "SPE1" => Verdict::Proved,
-            "SPX1" => Verdict::Refuted,
-            _ => return Err(Syntax),
+        let (verdict, body) = if let Some(rest) = evidence.strip_prefix(b"SPE1\n") {
+            (Verdict::Proved, rest)
+        } else if let Some(rest) = evidence.strip_prefix(b"SPX1\n") {
+            (Verdict::Refuted, rest)
+        } else {
+            return Err(Syntax);
         };
-        let body = body
-            .as_bytes()
-            .strip_prefix(statement)
-            .ok_or(Error::Binding)?;
-        let mut lines = str::from_utf8(body)
-            .map_err(|_| Syntax)?
-            .split_terminator('\n');
+        // A matching prefix ends on a line boundary and was validated by
+        // read. On mismatch, malformed text still takes priority over Binding.
+        let Some(tail) = body.strip_prefix(statement) else {
+            document(evidence)?;
+            return Err(Error::Binding);
+        };
+        let mut lines = document(tail)?.split_terminator('\n');
         let point = lines
             .next()
             .and_then(|s| s.strip_prefix("at "))

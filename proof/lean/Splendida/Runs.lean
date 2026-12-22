@@ -131,30 +131,43 @@ def extract (p : Nat → Bool) (i : Nat) : List UInt8 → List UInt8
       let more := extract p (i+1) bs
       if p i then b :: more else more
 
-theorem exact_mask (m : BitVec 64) (xs : List UInt8) (cap : xs.length ≤ 64)
+/-- A one-bit dependency between machine words of the same segment. -/
+def keepWith (m : BitVec 64) (prior : Bool) : BitVec 64 :=
+  m ||| (m <<< 1) ||| (if prior then 1#64 else 0#64)
+
+theorem keep_zero (m : BitVec 64) (p : Bool) :
+    (keepWith m p).getLsbD 0 = (p || m.getLsbD 0) := by
+  cases p <;> simp [keepWith]
+
+theorem keep_next (m : BitVec 64) (p : Bool) (i : Nat) (h : i+1 < 64) :
+    (keepWith m p).getLsbD (i+1) = (m.getLsbD i || m.getLsbD (i+1)) := by
+  have h₀ : i < 64 := by omega
+  cases p <;> simp [keepWith,h,h₀,Bool.or_comm]
+
+theorem exact_mask_with (init : Bool) (m : BitVec 64) (xs : List UInt8) (cap : xs.length ≤ 64)
     (bits : ∀ i (h : i < xs.length), m.getLsbD i = marked xs[i]) :
-    extract (retain m).getLsbD 0 xs = shrink marked true xs := by
+    extract (keepWith m init).getLsbD 0 xs = shrink marked init xs := by
   have aux : ∀ (ys : List UInt8) (base : Nat) (fresh : Bool),
       base + ys.length ≤ 64 →
       (∀ i (h : i < ys.length), m.getLsbD (base+i) = marked ys[i]) →
-      (base = 0 ∧ fresh = true ∨ 0 < base ∧ m.getLsbD (base-1) = fresh) →
-      extract (retain m).getLsbD base ys = shrink marked fresh ys := by
+      (base = 0 ∧ fresh = init ∨ 0 < base ∧ m.getLsbD (base-1) = fresh) →
+      extract (keepWith m init).getLsbD base ys = shrink marked fresh ys := by
     intro ys
     induction ys with
     | nil => intros; rfl
     | cons x ys ih =>
       intro base fresh bound valid prev
       have flag : m.getLsbD base = marked x := by simpa using valid 0 (by simp)
-      have here : (retain m).getLsbD base = (fresh || marked x) := by
+      have here : (keepWith m init).getLsbD base = (fresh || marked x) := by
         rcases prev with ⟨rfl,rfl⟩ | ⟨p,e⟩
-        · simp [first_kept]
+        · rw [keep_zero,flag]
         · cases base with
           | zero => omega
           | succ n =>
             simp only [List.length_cons] at bound
-            rw [keep_step _ _ (by omega),flag]
+            rw [keep_next _ _ _ (by omega),flag]
             simpa using congrArg (fun t => t || marked x) e
-      have rest : extract (retain m).getLsbD (base+1) ys = shrink marked (marked x) ys := by
+      have rest : extract (keepWith m init).getLsbD (base+1) ys = shrink marked (marked x) ys := by
         apply ih
         · simp only [List.length_cons] at bound
           omega
@@ -164,7 +177,88 @@ theorem exact_mask (m : BitVec 64) (xs : List UInt8) (cap : xs.length ≤ 64)
           simpa using start
         · exact Or.inr ⟨by omega,by simpa using flag⟩
       simp only [extract,shrink,here,rest]
-  exact aux xs 0 true (by simpa) (by simpa using bits) (.inl ⟨rfl,rfl⟩)
+  exact aux xs 0 init (by simpa) (by simpa using bits) (.inl ⟨rfl,rfl⟩)
+
+theorem exact_mask (m : BitVec 64) (xs : List UInt8) (cap : xs.length ≤ 64)
+    (bits : ∀ i (h : i < xs.length), m.getLsbD i = marked xs[i]) :
+    extract (retain m).getLsbD 0 xs = shrink marked true xs := by
+  simpa [keepWith,retain] using exact_mask_with marked true m xs cap bits
+
+/-- Transfer only the previous mark. Empty words preserve that carry. -/
+def carry : Bool → List UInt8 → Bool
+  | p, [] => p
+  | _, b :: bs => carry (marked b) bs
+
+theorem shrink_append (p : Bool) (xs ys : List UInt8) :
+    shrink marked p (xs ++ ys) =
+      shrink marked p xs ++ shrink marked (carry marked p xs) ys := by
+  induction xs generalizing p with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.cons_append, shrink, carry]
+    split <;> simp [ih]
+
+theorem carry_last (p : Bool) (xs : List UInt8) (x : UInt8) :
+    carry marked p (xs ++ [x]) = marked x := by
+  induction xs generalizing p with
+  | nil => rfl
+  | cons b bs ih => simpa [carry] using ih (marked b)
+
+/-- The classifier is an explicit input obligation, including all high bits. -/
+structure Word where
+  bytes : List UInt8
+  mask : BitVec 64
+  fits : bytes.length ≤ 64
+  bits : ∀ i (h : i < bytes.length), mask.getLsbD i = marked bytes[i]
+
+def nextCarry (w : Word marked) (p : Bool) : Bool :=
+  if w.bytes.isEmpty then p else w.mask.getLsbD (w.bytes.length - 1)
+
+theorem nextCarry_eq (w : Word marked) (p : Bool) :
+    nextCarry marked w p = carry marked p w.bytes := by
+  have last : ∀ (xs : List UInt8) (p : Bool) (h : 0 < xs.length),
+      carry marked p xs = marked xs[xs.length - 1] := by
+    intro xs
+    induction xs with
+    | nil => simp
+    | cons x xs ih =>
+        intro st h
+        cases xs with
+        | nil => rfl
+        | cons y ys =>
+            simpa [carry] using ih (marked x) (by simp)
+  unfold nextCarry
+  split
+  · rename_i h
+    rw [List.isEmpty_iff.mp h]
+    rfl
+  · rename_i h
+    have hx : 0 < w.bytes.length := List.length_pos_iff.mpr (by simpa using h)
+    rw [last w.bytes p hx]
+    exact w.bits _ (by omega)
+
+def extractWords : Bool → List (Word marked) → List UInt8
+  | _, [] => []
+  | p, w :: ws =>
+    extract (keepWith w.mask p).getLsbD 0 w.bytes ++
+      extractWords (nextCarry marked w p) ws
+
+/-- Words partition one segment. Only a new segment can reset the carry. -/
+theorem words_exact (ws : List (Word marked)) (p : Bool) :
+    extractWords marked p ws = shrink marked p (ws.flatMap Word.bytes) := by
+  induction ws generalizing p with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [extractWords, List.flatMap_cons, shrink_append, ih, nextCarry_eq]
+    rw [exact_mask_with marked p w.mask w.bytes w.fits w.bits]
+
+theorem words_preserve (h : Stable step marked) (s : S) (ws : List (Word marked)) :
+    run step s (extractWords marked true ws) = run step s (ws.flatMap Word.bytes) := by
+  rw [words_exact]
+  exact (stable_iff step marked).mp h _ _
+
+#print axioms words_exact
+#print axioms words_preserve
 
 /-- Compare the images of whole columns, without comparing their values
     pointwise. A first byte can emit and can choose its own destination. -/
