@@ -95,4 +95,4 @@ SP01 assumes the System V AMD64 register convention and a normal return. It cove
 
 The [optional Lean project](proof/lean/README.md) has its own implementation, a proof about that model and a separate path for kernel checking a concrete request. The standalone executable has no formal refinement proof to Lean. No general x86 verifier, hardware certification, sandbox or authorization to execute code is provided.
 
-Kirtus Justus · [MIT license](LICENSE) · [Scarlett artwork](design/README.md) · [AI acknowledgements](ACKNOWLEDGEMENTS.md)
+Kirtus Justus · [The Emperor family](https://github.com/KirtusJ/Emperor-Family) · [MIT license](LICENSE) · [Scarlett artwork](design/README.md) · [AI acknowledgements](ACKNOWLEDGEMENTS.md)
